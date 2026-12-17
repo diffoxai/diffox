@@ -1,0 +1,10 @@
+[
+  {
+    "cached": 0,
+    "finish": "FinishReason.STOP",
+    "input": 207,
+    "model": "gemini-3.6-flash",
+    "output": 27,
+    "thoughts": 0
+  }
+]

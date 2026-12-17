@@ -1,0 +1,40 @@
+{
+ "source": "MADE UP FOR THESE TESTS, in the exact form diffox posts an inline comment, each field as GitHub answers GET /repos/{owner}/{repo}/pulls/<n>/comments. `third_round`: three earlier findings still open at a pull request's third round, and the one whose lines that round changed. `folded`: a comment in the form the fold of October 2026 rewrote comments into, which nothing writes any more. The findings, their files and their words are invented; the shapes, the badges, the markers and the product's own sentences are the product's.",
+ "third_round": [
+  {
+   "id": 5921311808,
+   "path": "app/billing/quota.py",
+   "line": 151,
+   "commit_id": "fa35a6649d82589f7a613687d625b083df7d4a3c",
+   "body": "🟠 **minör** · ➗ Logic Agent\n`refunded` durumundaki kotayı yok sayıp yeniden `charged` olarak yazıyor; iade edilmiş bir yüklemenin ücreti yine alınabiliyor.\n\nİade `refund_upload` ile tamamlanıp kota `refunded` olduktan sonra aynı `upload_id` için geç bir `charge` gelirse eski dala düşer; mevcut `usage.left` ve `usage.month` ile sınır aşılabilir ya da yanlış aya yazılır.\n\n**Önerilen değişiklik** — sizin adınızla, bu dala commit'lenir.\n\n```suggestion\n    if row is None or row[2] != key:\n```\n\n<sub>İşinize yaradı mı? 👍 / 👎 — diffox sizi ve reponuzu daha iyi tanıyor. · <a href=\"https://diffox.ai/console/i/51007\">ayarlar</a></sub>\n\n<!-- diffox:f=6bf096618074 -->"
+  },
+  {
+   "id": 5210295109,
+   "path": "app/billing/quota.py",
+   "line": 122,
+   "commit_id": "fa35a6649d82589f7a613687d625b083df7d4a3c",
+   "body": "🟡 **minör** · ➗ Logic Agent\n**`charged` kota sınır kontrolünü atlıyor**\n`charged` durumundaki kota, sınır kontrolü olmadan yeniden kabul ediliyor; iade edilen bir yüklemenin tekrarı sınırın dışında ücretlendirilebilir.\n\nYükleme ücretlendirilip iade edildikten sonra yeniden gelirse `reserve` True döner ve eski izin tutarı kullanılır; sınır sonradan düşürülmüşse harcama sınırı aşabilir.\n\n**Önerilen değişiklik** — sizin adınızla, bu dala commit'lenir.\n\n```suggestion\n    existing = conn.execute(\"SELECT state FROM upload_quotas WHERE upload_id = %s\",\n                            (upload_id,)).fetchone()\n    if existing is not None and existing[0] in (\"open\",):\n```\n\n<sub>İşinize yaradı mı? 👍 / 👎 — diffox sizi ve reponuzu daha iyi tanıyor. · <a href=\"https://diffox.ai/console/i/51007\">ayarlar</a></sub>\n\n<!-- diffox:f=bcb8d6d302b7 -->"
+  },
+  {
+   "id": 5272681728,
+   "path": "app/web/settings_page.py",
+   "line": 3367,
+   "commit_id": "fa35a6649d82589f7a613687d625b083df7d4a3c",
+   "body": "🟡 **minör** · 💬 Broken Promise Agent\n**Bildirim kutusu alt başlığı Sessiz mod seçeneğiyle çelişiyor**\nBildirim kutusunun alt başlığı hangi olayların e-posta göndereceğini yalnızca hesap ayarlarının belirlediğini söylüyor; ama kutu artık kanal başına Sessiz mod seçeneği sunuyor.\n\nKullanıcı e-postaları yalnızca hesap ayarlarının belirlediğini sanır; oysa Sessiz seçilen kanal hiç e-posta göndermez.\n\n**Önerilen değişiklik** — sizin adınızla, bu dala commit'lenir.\n\n```suggestion\n            + f'<p class=\"note\">{_e(tx(\"Your account decides which events can notify you; each channel decides how.\"))} '\n```\n\n<sub>İşinize yaradı mı? 👍 / 👎 — diffox sizi ve reponuzu daha iyi tanıyor. · <a href=\"https://diffox.ai/console/i/51007\">ayarlar</a></sub>\n\n<!-- diffox:f=5b33584b0da5 -->"
+  },
+  {
+   "id": 5991780052,
+   "path": "app/web/notifications.py",
+   "line": 35,
+   "commit_id": "fa35a6649d82589f7a613687d625b083df7d4a3c",
+   "body": "🔴 **bloklayan** · 💾 Data Integrity Agent\n**`save_channels` kapalı kanalları siliyor, bildirim geri geliyor**\n`save_channels` mevcut `by: user` kapalı kayıtlarını atıp `options`&#x27;tan yeniden kuruyor; eski sayfadan `auto` gönderilen kanal istenmeden açılır.\n\nKullanıcı başka sekmede X kanalını yeni `/notifications` ile kapatır. Eski sayfadaki X=`auto` formu kaydedilince kapalı kayıt silinir ve X yeniden bildirim gönderir.\n\nÖnerilen düzeltme:\n\nSon yazan kazanır olarak kabul edin veya forma sürüm belirteci ekleyin.\n\n<details>\n<summary>Bunu bir yapay zekâ asistanıyla düzelt</summary>\n\n````\nBu pull request'in otomatik incelemesinden çıkan bulguları düzeltiyorsun.\nAşağıdaki her madde bir İDDİA, bir olgu değil: değiştirmeden önce kodla doğrula.\nBir iddia tutmuyorsa kodu DEĞİŞTİRME — pull request'te bir cevapla nedenini söyle ve sonraki maddeye geç.\n\n- app/web/notifications.py:31 [3f8bf9] — `save_channels` mevcut `by: user` kapalı kayıtlarını atıp `options`'tan yeniden kuruyor; eski sayfadan `auto` gönderilen kanal istenmeden açılır.\n  Kullanıcı başka sekmede X kanalını yeni `/notifications` ile kapatır. Eski sayfadaki X=`auto` formu kaydedilince kapalı kayıt silinir ve X yeniden bildirim gönderir.\n  Önerilen düzeltme:\n  ```\n  Son yazan kazanır olarak kabul edin veya forma sürüm belirteci ekleyin.\n  ```\n````\n</details>\n\n<sub>İşinize yaradı mı? 👍 / 👎 — diffox sizi ve reponuzu daha iyi tanıyor. · <a href=\"https://diffox.ai/console/i/51007\">ayarlar</a></sub>\n\n<!-- diffox:f=3f8bf98cfabb -->"
+  }
+ ],
+ "folded": {
+  "id": 5108224576,
+  "path": "docs/guides/large-uploads.md",
+  "line": null,
+  "commit_id": "aad5c8914122a55fd99d0d31b13ad81798844450",
+  "body": "⏪ Önceki tur · bu satırlar `ff8ddb4` ile değişti\n\n<!-- diffox:folded -->\n<details>\n<summary>bulguyu göster</summary>\n\n🔴 **bloklayan** · 📐 House Rules Agent\n**Kılavuzdaki iki yükleme sınırının kaynağı yok**\nKılavuz üç yükleme sınırı veriyor ama yalnız sonuncusunun ayar dosyasında durduğunu söylüyor. İkisinin (40 MB ve 25 MB) kaynağı yok; bu, kılavuzdaki her sayının bir ayar dosyasına dayanması kuralını çiğniyor.\n\n`25–40 MB` aralığı alıntılanıyor. Okur `config/limits.toml` dosyasına bakıyor ve yalnız `10 MB` değerini buluyor. `40` ve `25` doğrulanamıyor.\n\n**Önerilen değişiklik** — sizin adınızla, bu dala commit'lenir.\n\n```suggestion\nyazılan üç sınır 40 MB, 25 MB ve 10 MB; ayar dosyasında yalnız sonuncusu duruyor. Tam liste tek\n```\n\n<sub>İşinize yaradı mı? 👍 / 👎 — diffox sizi ve reponuzu daha iyi tanıyor. · <a href=\"https://diffox.ai/console/i/51007\">ayarlar</a></sub>\n\n<!-- diffox:f=a80d3ca53374 -->\n\n</details>"
+ }
+}

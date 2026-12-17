@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The suite needs no model key and must never find one: a test that reached a model
+      # would spend money on every pull request.
+      - name: no provider key reaches this job
+        run: |
+          for k in ANTHROPIC_API_KEY ANTHROPIC_API_KEY2 GOOGLE_API_KEY GEMINI_API_KEY OPENAI_API_KEY OPENROUTER_API_KEY; do
+            if [ -n "${!k-}" ]; then
+              echo "::error::$k is set in this job; the tests must run without provider keys"
+              exit 1
+            fi
+          done
+          if [ -e .env ]; then
+            echo "::error::.env exists in the checkout"
+            exit 1
+          fi
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - run: uv sync --locked --extra dev --extra service
+      # The parser package fetches each language's grammar on first use. Fetch them all here, with
+      # the install, so the tests themselves never need the network. A download can time out, so
+      # the step tries three times; what is already cached is not fetched again.
+      - name: tree-sitter grammars
+        run: |
+          for attempt in 1 2 3; do
+            if uv run --no-sync python -c "from diffox.context.symbols import exit_unless_every_grammar_loads as load; load()"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      # The server's tests need PostgreSQL. GitHub's runner image carries one, stopped: this starts it and makes a
+      # role named after the job's user that may create databases and nothing more, so `postgresql:///postgres` over
+      # the socket, with the image's peer authentication, reaches it with no password to store. The server's
+      # `tests/service/conftest.py` creates a database of its own per run and drops it after, and a server it cannot
+      # reach FAILS the run rather than skipping it, because a skip reads exactly like a pass.
+      - name: a database
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres createuser --createdb "$USER"
+          pg_isready
+      - run: uv run --no-sync pytest -q
+        env:
+          DATABASE_URL_TEST: postgresql:///postgres
+
+  lint:
+    name: ruff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - run: uvx ruff check src

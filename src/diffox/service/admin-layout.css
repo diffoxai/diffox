@@ -1,0 +1,546 @@
+/* Admin-specific structure from the approved panel study. Shared theme tokens own colour. */
+.app[data-section="admin"] .admin-account-identity { display:flex; align-items:center; gap:10px; min-width:0; }
+.app[data-section="admin"] .admin-account-initial { width:32px; height:32px; border:1px solid var(--rule-2); border-radius:9px; display:grid; place-items:center; font-size:12px; color:var(--fg-2); flex:none; }
+.app[data-section="admin"] .admin-account-identity a { font-weight:550; color:var(--brand-ink); border-bottom:0; }
+.app[data-section="admin"] .admin-account-identity a:hover { text-decoration:underline; text-underline-offset:3px; }
+.app[data-section="admin"] .admin-account-meta { display:block; margin-top:3px; color:var(--fg-2); font-size:12px; }
+.app[data-section="admin"] .admin-extra-analysis { border:1px solid var(--rule); border-radius:10px; background:var(--sheet); margin:20px 0; }
+.app[data-section="admin"] .admin-extra-analysis > summary { padding:18px 22px; cursor:pointer; font-size:13px; font-weight:550; }
+.app[data-section="admin"] .admin-extra-analysis > .box { border:0; margin:0; }
+@media(max-width:760px) {
+  .app[data-section="admin"] .admin-account-performance table { min-width:630px; }
+}
+
+/* GROWTH'S PATH IS THE STUDY'S FUNNEL: one thick bar a step, fading by the step, the count beside it.
+   `.hbars.flat` is `ui.hbar(lead=False)`, which only the path asks for. */
+.app[data-section="admin"] .hbars.flat { gap:24px; padding-top:20px; padding-bottom:22px; }
+.app[data-section="admin"] .hbars.flat .hbar { grid-template-columns:155px minmax(0,1fr) 55px 125px; gap:18px; font-size:13px; }
+.app[data-section="admin"] .hbars.flat .hb-name { font-weight:600; }
+.app[data-section="admin"] .hbars.flat .hb-track { height:30px; border-radius:5px; background:var(--band); }
+.app[data-section="admin"] .hbars.flat .hb-fill,
+.app[data-section="admin"] .hbars.flat .hbar:first-child .hb-fill { border-radius:5px; background:var(--data-green); }
+.app[data-section="admin"] .hbars.flat .hbar:nth-child(2) .hb-fill { opacity:.88; }
+.app[data-section="admin"] .hbars.flat .hbar:nth-child(3) .hb-fill { opacity:.76; }
+.app[data-section="admin"] .hbars.flat .hbar:nth-child(4) .hb-fill { opacity:.64; }
+.app[data-section="admin"] .hbars.flat .hbar:nth-child(n+5) .hb-fill { opacity:.52; }
+.app[data-section="admin"] .hbars.flat .hb-val { font:400 13px var(--sans); }
+.app[data-section="admin"] .hbars.flat .hb-note { font-size:12px; }
+/* EVERY OTHER BAR OF THE OPERATOR'S IS INK, THE LEADING ROW'S AS WELL (the panel study's admin `.progress`): near
+   black on paper, near white on the dark ground. The shared rule gives the leader the brand's ink and the rest
+   the first series' green — and on the dark theme that ink IS near white, so a card drew one white bar over
+   green ones, which is two colours for one measure and neither of them the study's. */
+.app[data-section="admin"] .hbars:not(.flat) .hb-fill { background:var(--panel-fg); }
+/* …AND ITS NAME IS READ WHOLE: a category's or a stage's name wraps under itself where the column is short of
+   it, instead of ending in three dots — the same seven pixels the customer's list lost. */
+.app[data-section="admin"] .hbars:not(.flat) .hb-name { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  .app[data-section="admin"] .hbars.flat .hbar { grid-template-columns:minmax(110px,1fr) minmax(55px,1fr) 26px; gap:10px; }
+  .app[data-section="admin"] .hbars.flat .hb-note { display:block; grid-column:1 / -1; }
+}
+
+/* THE STUDY'S INSIGHT: what the figures above it ask of the operator, as a ruled note and not a card. */
+.app[data-section="admin"] .admin-insights { margin:20px 0 26px; display:grid; gap:18px; }
+.app[data-section="admin"] .admin-insight { padding:4px 0; font-size:12px; line-height:1.65; }
+.app[data-section="admin"] .admin-insight strong { display:block; font-weight:600; color:var(--panel-fg); }
+.app[data-section="admin"] .admin-insight p { margin:7px 0 0; color:var(--fg-2); }
+.app[data-section="admin"] .admin-insight .btn { margin-top:14px; }
+
+/* THE FIRST-VALUE MEDIANS ARE RULED ROWS IN THE STUDY, not three cards inside a card. */
+.app[data-section="admin"] .speed { gap:0; padding:2px var(--inset) 8px; }
+.app[data-section="admin"] .speed .mini { padding:18px 0; border:0; border-bottom:1px solid var(--edge); border-radius:0; background:none; }
+.app[data-section="admin"] .speed .mini:last-child { border-bottom:0; }
+.app[data-section="admin"] .speed .mini .k { font-size:13px; font-weight:400; }
+.app[data-section="admin"] .speed .mini .v { font:400 29px/1.2 var(--sans); letter-spacing:-.5px; margin:7px 0; }
+.app[data-section="admin"] .speed .mini .n { font-size:12px; margin:0; color:var(--fg-2); }
+
+
+
+
+/* THE ACCOUNT'S PAGE: its own tabs under its title, the overview's deeper views as a switch under them. */
+.app[data-section="admin"] .admin-subviews { display:flex; justify-content:flex-end; margin:-10px 0 18px; }
+.app[data-section="admin"] .admin-subviews .seg { gap:3px; padding:3px; border-radius:7px; font:400 11px/1.55 var(--sans); }
+.app[data-section="admin"] .admin-subviews .seg a { padding:5px 9px; border-radius:4px; font-size:11px; color:var(--fg-2); }
+.app[data-section="admin"] .admin-subviews .seg a.on { background:var(--band); box-shadow:none; font-weight:550; color:var(--panel-fg); }
+.app[data-section="admin"] table.admin-recent td { vertical-align:middle; }
+.app[data-section="admin"] table.admin-recent td b { font-weight:550; }
+.app[data-section="admin"] table.admin-recent td .dim { font-size:12px; margin-top:3px; }
+
+/* THE ACCOUNT'S PREFERENCES: the study's form — a label over its control, two to a row — where the panel's
+   own `.fields` sets the label beside it. The last field and the button take the whole row. */
+.app[data-section="admin"] .box form.fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:22px; }
+.app[data-section="admin"] .box form.fields > .field { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; align-content:start; margin:0; padding:0; border:0; }
+.app[data-section="admin"] .box form.fields > .field > label { font-size:13px; font-weight:400; color:var(--panel-fg); padding:0; }
+.app[data-section="admin"] .box form.fields > .field input:not([type=hidden]), .app[data-section="admin"] .box form.fields > .field select { width:100%; box-sizing:border-box; }
+.app[data-section="admin"] .box form.fields > .field .dim, .app[data-section="admin"] .box form.fields > .field .help { display:block; margin:6px 0 0; font-size:12px; color:var(--fg-2); }
+.app[data-section="admin"] .box form.fields > .field:last-of-type { grid-column:1 / -1; }
+.app[data-section="admin"] .box form.fields + .hint { margin-top:18px; font-size:12px; line-height:1.6; }
+@media(max-width:760px) { .app[data-section="admin"] .box form.fields { grid-template-columns:minmax(0,1fr); } }
+/* A FIGURE, A MOMENT AND A WAY IN NEVER BREAK ACROSS TWO LINES in the operator's tables: a duration cut after its
+   minutes, or an arrow under its word, reads as two cells. A phone scrolls the table instead (`.tbl`). */
+.app[data-section="admin"] .tbl td.n, .app[data-section="admin"] .tbl td > a, .app[data-section="admin"] .tbl td > time,
+.app[data-section="admin"] .tbl td.dim { white-space:nowrap; }
+
+/* "SEARCH EVERYWHERE": the box and its four examples in one card. */
+.app[data-section="admin"] .admin-search-card { display:grid; gap:18px; padding-top:4px; }
+.app[data-section="admin"] .admin-search-card .takes { margin:0; }
+
+/* THE OPERATOR'S LEDGERS SET A CELL'S FIGURE A STEP SMALLER — a count, an amount, a span and a moment — in the
+   panels' one face with tabular digits; no panel prints monospace (premium panels S1). */
+.app[data-section="admin"] .tbl td.n, .app[data-section="admin"] .tbl td > time { font-size:.88em; }
+.app[data-section="admin"] table.admin-recent td.go { text-align:right; }
+
+/* THE BALANCE TAB'S CREDIT CARD (the panel study): what the account has, what the credit is, and a form whose
+   field and button take the card's width. */
+.app[data-section="admin"] .cols.wide:has(.admin-credit) { grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr); gap:0 20px; }
+@media(max-width:1000px) { .app[data-section="admin"] .cols.wide:has(.admin-credit) { grid-template-columns:minmax(0,1fr); } }
+.app[data-section="admin"] .admin-credit { display:grid; gap:14px; }
+.app[data-section="admin"] .admin-credit-now { display:grid; gap:4px; margin:0; }
+.app[data-section="admin"] .admin-credit-now span { font-size:12px; color:var(--fg-3); }
+.app[data-section="admin"] .admin-credit-now b { font-size:30px; line-height:38px; font-weight:600; letter-spacing:-.022em; font-variant-numeric:tabular-nums; }
+.app[data-section="admin"] .admin-credit .help { margin:0; font-size:12.5px; color:var(--fg-2); }
+.app[data-section="admin"] .admin-credit form { display:grid; gap:8px; margin:6px 0 0; }
+.app[data-section="admin"] .admin-credit form label { font-size:13px; }
+.app[data-section="admin"] .admin-credit form input { width:100%; }
+.app[data-section="admin"] .admin-credit form .btn { justify-self:start; margin-top:8px; }
+/* ÖZET (the design of 2026-11-14, `Operasyon-Acilis`; `kit.css`'s `.grid.c4`, `.kv`, `.rk`, `.mini`, `.note-c.w`): four cards
+   in a row under the figures, then what waits for a hand as white note cards. THE ROW IS A GRID WHOSE CARDS STRETCH: a card
+   is a column, its body takes what the row leaves, and its foot stands at the bottom — so four cards of unequal content end on
+   one line and their feet's hairlines stand level. Two to a line under 1100px of content (a 1280 window), one on a phone. */
+.page[data-route="operasyon"] .ops-cards, .page[data-route="operasyon"] .ops-notes, .page[data-route="operasyon-musteriler"] .ops-notes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+/* THREE CARDS ARE A ROW OF THREE at a desk (`admin_overview.overview_page`: the balances' card is not drawn since step 6 of
+   the own-key program), and the two narrower rows below are the four cards' own. */
+@container content (min-width: 1101px) { .page[data-route="operasyon"] .ops-cards.ops-cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* THE WINDOW IN THE TITLE ROW IS WORDS, not a control: the muted line a card's qualifier is, where the design draws the period.
+   Every operator page that names a fixed window says it this way (Özet, Müşteriler, Kârlılık), so the rule is the surface's. */
+.page[data-route^="operasyon"] .ops-window { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.page[data-route="operasyon"] .ops-card { display: flex; min-width: 0; }
+.page[data-route="operasyon"] .ops-card > .card { flex: 1 1 auto; display: flex; flex-direction: column; }
+.page[data-route="operasyon"] .ops-card .card-head { margin-bottom: 12px; }
+.page[data-route="operasyon"] .ops-body { flex: 1 1 auto; min-width: 0; }
+.page[data-route="operasyon"] .ops-card .card-foot { min-height: 44px; }
+.page[data-route="operasyon"] .ops-card .card-foot .fact { white-space: normal; }
+@container content (max-width: 1100px) {
+  .page[data-route="operasyon"] .ops-cards, .page[data-route="operasyon"] .ops-notes, .page[data-route="operasyon-musteriler"] .ops-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container content (max-width: 600px) {
+  .page[data-route="operasyon"] .ops-cards, .page[data-route="operasyon"] .ops-notes, .page[data-route="operasyon-musteriler"] .ops-notes { grid-template-columns: minmax(0, 1fr); }
+}
+/* A NAME IN A CARD IS INK, NOT THE ACCENT: twelve green links in four cards would be the page's loudest thing, and the one
+   link a card is for is its foot's. It underlines on hover, as a table's name does. */
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit;
+  text-decoration: none; font-weight: 500; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.page[data-route="operasyon"] .ops-none { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+/* Yeni müşteriler: a name over the day it came, its standing at the right, a hairline between two rows. */
+.page[data-route="operasyon"] .ops-kv { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.page[data-route="operasyon"] .ops-kv:first-child { border-top: 0; padding-top: 0; }
+.page[data-route="operasyon"] .ops-kv:last-child { padding-bottom: 0; }
+.page[data-route="operasyon"] .ops-kv-b { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.page[data-route="operasyon"] .ops-kv-b small { font-size: 13px; line-height: 18px; color: var(--ink-3); }
+/* A ranked row: the name and its value on one line, and under them — where the row has one — the catalogue's thin bar,
+   orange for the row that wants a hand. The value's figure is ink and the rest of it muted. */
+.page[data-route="operasyon"] .ops-rk { display: flex; flex-direction: column; gap: 14px; }
+.page[data-route="operasyon"] .ops-rk-i { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.page[data-route="operasyon"] .ops-rk-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.page[data-route="operasyon"] .ops-rk-h > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page[data-route="operasyon"] .ops-v { flex: none; font-size: 13px; line-height: 18px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.page[data-route="operasyon"] .ops-v b { font-weight: 500; color: var(--ink); }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-v b.ops-attn { color: var(--attention); }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-bar { display: block; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-bar.attn .fill { fill: var(--mark-attn); }
+/* Kullanım: the catalogue's bar chart drawn small (`kit.bar_chart(height=88)`). Its ticks and its day names stand down — a
+   228px card holds neither — and the first day and today are named under it instead; a bar fills its day less a gap, in the
+   one bar colour, today's in the series green. The readout a day, the keyboard and the table for a screen reader are the
+   chart's own and stay. */
+.page[data-route="operasyon"] .ops-mini .chart { grid-template-columns: minmax(0, 1fr); grid-template-rows: 88px; }
+.page[data-route="operasyon"] .ops-mini .ch-y, .page[data-route="operasyon"] .ops-mini .ch-x, .page[data-route="operasyon"] .ops-mini .ch-grid { display: none; }
+.page[data-route="operasyon"] .ops-mini .ch-plot { grid-column: 1; }
+.page[data-route="operasyon"] .ops-mini .chart .ch-bar { x: 12%; width: 76%; fill: var(--bar); }
+.page[data-route="operasyon"] .ops-mini .chart .ch-day:last-of-type .ch-bar { fill: var(--series-1); }
+.page[data-route="operasyon"] .ops-mini .chart .ch-bar.zero { fill: var(--border-strong); }
+.page[data-route="operasyon"] .ops-mini-x { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.page[data-route="operasyon"] .ops-top { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.page[data-route="operasyon"] .ops-sub { font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+/* "El bekleyenler": a note is the catalogue's card — white, on the stage; cream paper is the console's alone (design decision
+   10) — its sentence led by the status dot on its first line, the line under it muted, and its way on at the foot. The count
+   the sentence leads with is 500. The head's count, its order and its link are one group at the heading's right. */
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-note { display: flex; flex-direction: column; gap: 8px; min-height: 132px; color: inherit; text-decoration: none; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) a.ops-note:hover { border-color: var(--border-strong); }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-note-h { display: flex; align-items: flex-start; gap: 8px; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-note-h > .status { height: 20px; flex: none; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-note-x { font-weight: 500; text-wrap: balance; overflow-wrap: anywhere; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-n { font-weight: 600; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-note-r { font-size: 13px; line-height: 18px; color: var(--ink-3); overflow-wrap: anywhere; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-note-go { margin-top: auto; padding-top: 4px; font-size: 13px; line-height: 18px; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-aside { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; min-width: 0; }
+.page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-aside > .link { white-space: nowrap; }
+/* A PHONE: a note is as tall as its words, and the head's count and order stand down so "El bekleyenler" keeps one line
+   beside its link (the design's own rule for `.notes-h .card-q`). */
+@container content (max-width: 600px) {
+  .page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-note { min-height: 0; }
+  .page:is([data-route="operasyon"], [data-route="operasyon-musteriler"]) .ops-aside > .ch-q { display: none; }
+}
+/* MÜŞTERİLER'S TABLE (premium panels S4, Task 10; `proto/pages/operasyon-musteriler.css`, `operasyon.css:17-21`), on its
+   own page alone since Özet stopped drawing its first rows (2026-11-14). A customer waiting for approval has the same columns as the others: "Onay bekliyor" follows
+   its name, the figures it does not have yet are a right-aligned "—" in --ink-3, and its one action — Onayla, or a paused
+   account's Yeniden başlat — sits in the last cell, which lets it show whole. The name's second line (the id, the language
+   and the last review, or who installed a waiting account) is the catalogue's muted line under it. */
+.page[data-route="operasyon-musteriler"] .tbl .msr-none{ color: var(--ink-3); }
+.page[data-route="operasyon-musteriler"] .tbl td:has(> [data-approve]), .page[data-route="operasyon-musteriler"] .tbl td:has(> form) { overflow: visible; }
+/* A PAUSED ROW'S "Yeniden başlat" ENDS AT THE CELL'S RIGHT AND OVERFLOWS TO THE LEFT. At a 1280 window the table is 966px, its last
+   column 135px and the room between the cell's paddings 99px; the button is 128px, and a right-aligned inline box overflows to the
+   RIGHT — 7px of its border under the card's clipped edge (measured in Chromium). A flex row that ends at the right overflows into
+   the cell's own left padding and its neighbour's right padding, which hold nothing. */
+.page[data-route="operasyon-musteriler"] .tbl td.td-cost > form { display: flex; justify-content: flex-end; }
+.page[data-route="operasyon-musteriler"] .tbl td.td-pr .cell-sub{ margin-top: 2px; }
+/* narrow rows: line 1 is the customer and the balance (or the action), line 2 "412 inceleme · tahsil $478,40" (or "henüz
+   inceleme yok") */
+@container tbl (max-width: 760px) {
+  .page[data-route="operasyon-musteriler"] .tbl tbody tr{ grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pr cost" "sh sh"; }
+  .page[data-route="operasyon-musteriler"] .tbl .td-sh{ grid-column: 1 / -1; }
+  .page[data-route="operasyon-musteriler"] .tbl .td-sh .msr-none{ display: none; }
+  .page[data-route="operasyon-musteriler"] .tbl .td-cost{ text-align: right; }
+  /* THE ROW'S ONE ACTION IS A 44PX TARGET IN A NARROW ROW (the pack's check, Task 20): Onayla, and a paused account's Yeniden
+     başlat beside it in the same cell, are the page's primary hands, and the phone's small button is 40px (`ui.css`, `.btn-sm`). */
+  .page[data-route="operasyon-musteriler"] .tbl .td-cost > [data-approve], .page[data-route="operasyon-musteriler"] .tbl .td-cost > form .btn { height: 44px; }
+  /* the waiting pill goes under the name when the name and the button leave it no room */
+  .page[data-route="operasyon-musteriler"] .tbl .msr-wait-name .pr-cell { flex-wrap: wrap; row-gap: 4px; }
+}
+/* under 360px the waiting row's name cell wraps, so the pill can go under the name instead of being cut */
+@container tbl (max-width: 360px) {
+  .page[data-route="operasyon-musteriler"] .tbl .msr-wait-name, .page[data-route="operasyon-musteriler"] .tbl .msr-wait-name .pr-link { white-space: normal; overflow: visible; }
+}
+/* MÜŞTERİLER, AS THE DESIGN OF 2026-11-14 DRAWS IT (`Operasyon-Musteriler`). "Onay bekleyenler" is Özet's note card (the rules
+   above name both pages): its first line is who installed the account, muted; its name is the way to the account; its Onayla
+   stands at the card's foot. The window's (i) sits level with its words. */
+.page[data-route="operasyon-musteriler"] .ops-note-k { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 18px; color: var(--ink-3); overflow-wrap: anywhere; }
+.page[data-route="operasyon-musteriler"] .ops-note-k > .status { height: 18px; flex: none; }
+.page[data-route="operasyon-musteriler"] .ops-note-go { display: flex; }
+.page[data-route="operasyon-musteriler"] .ops-note { min-height: 0; }
+/* MÜŞTERİ'S HEAD (premium panels S4, Task 12; `proto/pages/operasyon-musteri.css`): the meta row stands where a lede would,
+   at the spacing of a review's meta row (Konsol › İnceleme). Its facts are more than the prototype's three — who installed
+   the account and how Growth counts it among them — so the left column takes the row's free width and wraps its facts
+   inside it, and the period and the hands keep the right edge; they go under it only where the two cannot share a line.
+   A row only: on a phone the title row is a column (`ui.css`'s 759px rule), where a basis would be a height. */
+.page[data-route="operasyon-musteri"] .title-row .meta { margin-top: 8px; }
+@media (min-width: 760px) {
+  .page[data-route="operasyon-musteri"] .title-row > div:first-child { flex: 1 1 320px; }
+}
+/* İNCELEME, AS THE OPERATOR READS IT (premium panels S4, Task 14; a design of its own, D22): the console's page
+   (`console-layout.css`'s `konsol-inceleme` rules, ported from `proto/pages/konsol-inceleme.css`) under the operator's route —
+   the meta row 8px under the title, its values in ink-2; a held finding's two muted paragraphs; the summary's rows, which
+   "İncelemeden sonra" is drawn in too (its card's last row draws no rule under it), a reason's row indented and muted; the
+   details' hint and id; and a card foot's sentence — what the stage card's figures are — read whole. */
+.page[data-route="operasyon-inceleme"] .title-row .meta { margin-top: 8px; }
+.page[data-route="operasyon-inceleme"] .title-row .meta dd { color: var(--ink-2); }
+.page[data-route="operasyon-inceleme"] .finding-extra b { font-weight: 500; color: var(--ink-2); }
+.page[data-route="operasyon-inceleme"] .finding-extra p { white-space: pre-line; }
+.page[data-route="operasyon-inceleme"] .sum { display: flex; flex-direction: column; }
+.page[data-route="operasyon-inceleme"] .sum-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  padding: 8px 0; border-bottom: 1px solid var(--border); }
+.page[data-route="operasyon-inceleme"] .sum-row:first-child { padding-top: 0; }
+.page[data-route="operasyon-inceleme"] .sec[aria-labelledby="opi-h-after"] .sum-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.page[data-route="operasyon-inceleme"] .sum-row > span { color: var(--ink-2); }
+.page[data-route="operasyon-inceleme"] .sum-row > b { font-weight: 500; text-align: right; }
+.page[data-route="operasyon-inceleme"] .sum-row.why { padding-left: 16px; font-size: 12.5px; line-height: 18px; }
+.page[data-route="operasyon-inceleme"] .sum-row.why > span, .page[data-route="operasyon-inceleme"] .sum-row.why > b { color: var(--ink-3); }
+.page[data-route="operasyon-inceleme"] .sum-hint, .page[data-route="operasyon-inceleme"] .sum-id {
+  margin: 12px 0 0; font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.page[data-route="operasyon-inceleme"] .sum-id span { color: var(--ink-2); }
+.page[data-route="operasyon-inceleme"] .card-foot .fact { white-space: normal; text-align: left; }
+/* ETKİNLİK (premium panels S4, Task 9; a design of its own, D22): its two-up row ends its cards together, as the overview's
+   does — Teslimatlar beside Çalışmayan ajanlar — and the accounts card's foot says how long a merge took and how many shown
+   findings changed by it, two facts of a phrase each that wrap whole on a narrow card rather than run off it. */
+.page[data-route="operasyon-etkinlik"] .ops-two { align-items: stretch; }
+.page[data-route="operasyon-etkinlik"] .ops-two > .sec { display: flex; flex-direction: column; }
+.page[data-route="operasyon-etkinlik"] .ops-two > .sec > .card { flex: 1 1 auto; }
+.page[data-route="operasyon-etkinlik"] .card-foot .fact { white-space: normal; text-align: left; }
+/* KAYIT ARAMA (premium panels S4, Task 9; a design of its own, D22): the box is the card's whole width at a 44px target, as the
+   console's Ara draws it — the toolbar's 32px search is a filter beside other controls, this one is the page — and a result's
+   pill leads its title. */
+.page[data-route="operasyon-ara"] .tb-search-form { display: block; width: 100%; margin: 0; }
+.page[data-route="operasyon-ara"] .tb-search { height: 44px; font-size: 16px; }
+.page[data-route="operasyon-ara"] .lrow-title > .pill { margin-right: 8px; }
+/* İŞ KUYRUĞU (premium panels S4, Task 5; `proto/pages/operasyon-kuyruk.css`). "Depo · PR" may take two lines at laptop
+   widths rather than hide the pull request's number, and its second line — the delivery's id, never cut because it is matched
+   against the journal — breaks anywhere. The event and the state wrap too: a state a pill names in four words (the
+   languages are longer than Turkish) is read whole. TESLİMATLAR DRAWS THE SAME ROW (premium panels S4, Task 17;
+   `admin_queue.delivery_row` in Müşteri's `mst-h-deliveries` section), so each rule names both tables: one row, one set of
+   rules, never a copy that drifts. */
+.page[data-route="operasyon-kuyruk"] .tbl td.td-pr,
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl td.td-pr { white-space: normal; overflow-wrap: anywhere; line-height: 18px; }
+.page[data-route="operasyon-kuyruk"] .tbl td.td-repo, .page[data-route="operasyon-kuyruk"] .tbl td.td-cost,
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl td.td-repo,
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl td.td-cost { white-space: normal; overflow-wrap: break-word; hyphens: auto; }
+.page[data-route="operasyon-kuyruk"] .tbl td.td-cost .pill,
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl td.td-cost .pill { height: auto; min-height: 20px; padding-block: 2px; border-radius: 6px; white-space: normal; text-align: left; }
+/* AT LAPTOP WIDTHS the state and the retry take the room their words need in the longest language (the 128px and 152px columns
+   are the prototype's): the state's cell gives up a few pixels of its padding, and the retry's cell its left one and no longer
+   clips what is a hair wider than it — "Erneut versuchen" is the longest of the six. Teslimatlar's state column is 128px too.
+   A ROW OF THREE OR FOUR LINES — the id, a reason and the error under it — keeps 8px above and below them, where the
+   catalogue's one-line cell has none to give and its first and last lines met the rules (measured at 1440, Task 17). */
+@container tbl (min-width: 761px) {
+  .page[data-route="operasyon-kuyruk"] .tbl tbody tr:not(.tbl-empty) td,
+  .page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl tbody tr:not(.tbl-empty) td { padding-block: 8px; }
+  .page[data-route="operasyon-kuyruk"] .tbl td.td-cost,
+  .page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl td.td-cost { padding-inline: 12px 8px; }
+  .page[data-route="operasyon-kuyruk"] .tbl td.td-res { padding-left: 0; overflow: visible; }
+}
+.page[data-route="operasyon-kuyruk"] .tbl td.td-pr .cell-sub,
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl td.td-pr .cell-sub { margin-top: 2px; }
+/* A ROW WAITING OUT ITS OWN `not_before` SAYS WHEN ITS WAIT ENDS ("en erken bugün 17:37 UTC", `admin_queue._when`), longer
+   than the 120px Zaman column holds on one line: it wraps instead of ending in "…" (measured at 1440, Task 17). A phone row
+   keeps its time on one line (`ui.css`: `min-width: max-content`). */
+.page[data-route="operasyon-kuyruk"] .tbl td.td-when,
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl td.td-when { white-space: normal; }
+/* TESLİMATLAR' STATE IS THE PROTOTYPE'S RIGHT-ALIGNED COLUMN (`#mstDeliv`: no İşlem after it, its head `num`), and its narrow
+   rows are the prototype's: repo · PR and the state on line 1, "Yeni commit · 1 deneme" and the time on line 2 — no retry
+   line, the retry being İş kuyruğu's. */
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl td.td-cost { text-align: right; }
+/* THE CARD'S HEAD KEEPS "Kuyruğa git" AND THE (i) TOGETHER at its right, as one thing: the head is space-between, so two bare
+   children would put the link in the middle. The (i) is outside the title on purpose — the section is named by the title. */
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .card-head .ch-end { display: inline-flex; align-items: center; gap: 12px; }
+.page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .card-head .info { flex: none; }
+@container tbl (max-width: 760px) {
+  .page[data-route="operasyon-musteri"] [aria-labelledby="mst-h-deliveries"] .tbl tbody tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pr cost" "repo when"; }
+}
+/* AYARLAR (premium panels S4, Task 18; the prototype's `#mst-p-ayar`, `proto/pages/operasyon-musteri.css`): a row's control is
+   more than one thing here — Durum's pill beside "Onaya al", the stop row's pill beside "İncelemeleri yeniden başlat" — so the
+   column spaces them and centres them on the row; a ghost button's text lines up with the card's right text edge, like the
+   controls above it, and on a phone, where the column drops under its label at the left, with the label's left edge. Durum's
+   label carries two lines of help (who set it, the two-doors note): they stack with a hairline of air between. */
+.page[data-route="operasyon-musteri"] .frow-ctl { align-items: center; gap: 12px; }
+.page[data-route="operasyon-musteri"] .frow-ctl > .btn-ghost { margin-right: -16px; }
+.page[data-route="operasyon-musteri"] .frow-text > .field-help + .field-help { margin-top: 2px; }
+@container content (max-width: 600px) {
+  .page[data-route="operasyon-musteri"] .frow-ctl { flex-wrap: wrap; }
+  .page[data-route="operasyon-musteri"] .frow-ctl > .btn-ghost { margin: 0 0 0 -16px; }
+}
+/* THE DAY'S CARD KEEPS ITS (i) AT THE RIGHT OF THE HEAD: the head's words give way to it and wrap, instead of the (i) wrapping
+   to a line of its own under a qualifier that is longer than a phone's width. NOT THE TABLE CARD'S ROW OF TOOLS (`.card-tb`):
+   that one wraps on purpose, its search going under its tabs on a narrow card (seen at 390: the tabs were cut instead). */
+.page[data-route="operasyon-kuyruk"] .card-head:not(.card-tb) { flex-wrap: nowrap; align-items: flex-start; }
+.page[data-route="operasyon-kuyruk"] .card-head .info { flex: none; }
+/* A GROUP'S HEAD INSIDE THE TABLE (Bekleyen's "İşleniyor" and "Sırada"): one cell across the row, holding the list's own
+   group head, which brings its hairline and its padding — the cell brings neither. */
+.page[data-route="operasyon-kuyruk"] .tbl tbody tr.tbl-group td { height: auto; padding: 0 20px; border-bottom: 0; white-space: normal; }
+.page[data-route="operasyon-kuyruk"] .tbl tbody tr.tbl-group .lgroup { padding: 12px 0 6px; }
+/* A FOOT'S SENTENCE READS WHOLE on a narrow card instead of running past it (`.fact` keeps one line). */
+.page[data-route="operasyon-kuyruk"] .card-foot .fact { white-space: normal; text-align: left; }
+/* narrow rows: repo · PR and the state on line 1; "Yeni commit · 1 deneme" and the time on line 2; a retry button on its own
+   line at the text edge, labelled (this table has no cost column, so the catalogue's four-column grid would leave an empty
+   column and its gap at the left) */
+@container tbl (max-width: 760px) {
+  .page[data-route="operasyon-kuyruk"] .tbl tbody tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pr cost" "repo when" "res res"; }
+  .page[data-route="operasyon-kuyruk"] .tbl tbody tr.tbl-group { display: block; padding: 0 16px; border-bottom: 0; }
+  .page[data-route="operasyon-kuyruk"] .tbl tbody tr.tbl-group td { padding: 0; }
+  .page[data-route="operasyon-kuyruk"] .tbl .td-cost { text-align: right; }
+  .page[data-route="operasyon-kuyruk"] .tbl .td-res { text-align: left; margin-top: 4px; }
+}
+
+/* RELEASE 1'S INTERIM BODIES, §8 ITEMS 3 AND 5 (D27's smallest fixes, premium panels S1, Task 21). Today's operator
+   fields drew their edge in `--rule-2` or `--rule`, 1.2-1.7:1 against the card in either theme, and their text at
+   12-14.5px, under which a phone zooms the page as a field takes focus. The approved design's fields are edged in
+   `--control-border` and set at 16px on a phone (`proto/index.html`'s `.input`, `.select`). Scoped to the page body,
+   the interim part, and to text fields, so the frame's fields and a segmented control's hidden radios keep their
+   rules; the selector outranks every field rule above it. */
+.app[data-section="admin"] main input:not([type=checkbox]):not([type=radio]), .app[data-section="admin"] main select { border-color:var(--control-border); }
+@media (max-width: 759.98px) {
+  .app[data-section="admin"] main input:not([type=checkbox]):not([type=radio]), .app[data-section="admin"] main select { font-size:16px; }
+}
+
+/* S6 TASK 8: TRAFIK'S CHARTS (`traffic_charts.columns` and `.spark`; `operasyon-trafik.css` and the prototype's `.ch-*`).
+   THE DAY CHART is the catalogue's bar chart with more than one panel: each panel is a ticks cell and a plot cell, laid out
+   by the grid's own flow (the catalogue's fixed rows are for ONE panel), the plots as tall as their `height` attribute says,
+   the days' names in a row of their own under the last. A panel's NAME is SVG text over its plot, so the chart that has
+   more than one reserves the room above. A DAY NOBODY COUNTED IS A HATCHED GAP (`.trf-gap`, as wide as a bar), never a bar:
+   the hatch is drawn in a control's edge colour in BOTH themes, because `--border-strong` is 1.5:1 against the card in
+   either (the palette reader said so) and a gap that cannot be seen reads as a day with nothing in it. THE PROTOTYPE'S
+   HATCH IS LIGHTER AND THE SHIPPED ONE DARKER (a departure the pack lists as `hatch-is-darker`). */
+.page[data-route="operasyon-trafik"] .trf-days { grid-template-rows: none; row-gap: 8px; }
+.page[data-route="operasyon-trafik"] .trf-days:has(.trf-panel) { padding-top: 22px; }
+.page[data-route="operasyon-trafik"] .trf-days .ch-y, .page[data-route="operasyon-trafik"] .trf-days .ch-plot { grid-row: auto; }
+.page[data-route="operasyon-trafik"] .trf-days .ch-x { grid-row: auto; }
+.page[data-route="operasyon-trafik"] .trf-days .ch-plot > svg { height: auto; }
+.page[data-route="operasyon-trafik"] .trf-days .ch-plot ~ .ch-plot { margin-top: 32px; }
+.page[data-route="operasyon-trafik"] .trf-days .ch-plot ~ .ch-y { margin-top: 23px; }
+.page[data-route="operasyon-trafik"] .trf-panel { fill: var(--ink-2); font: 500 12.5px var(--font); }
+/* today is still being counted */
+.page[data-route="operasyon-trafik"] .ch-bar.trf-today { fill: var(--attention); }
+/* the hatch must not swallow the pointer: the gap's rect is drawn after its day's `.ch-hit`, and the tooltip is the hit's */
+.page[data-route="operasyon-trafik"] .trf-gap { pointer-events: none; }
+.page[data-route="operasyon-trafik"] .trf-days .trf-gap { x: calc(50% - min(14px, 31%)); width: min(28px, 62%); }
+.page[data-route="operasyon-trafik"] .trf-days.few .trf-gap { x: calc(50% - min(28px, 25%)); width: min(56px, 50%); }
+.page[data-route="operasyon-trafik"] .trf-hatch { stroke: var(--control-border); stroke-width: 2; }
+/* a channel's line: it breaks at a day nobody counted; a lone day is a dot; the last segment is faint while today is counted */
+.page[data-route="operasyon-trafik"] .trf-spark { display: block; margin-left: auto; overflow: visible; }
+.page[data-route="operasyon-trafik"] .trf-sl { fill: none; stroke: var(--series-1); stroke-width: 1.5; stroke-linejoin: round;
+  stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.page[data-route="operasyon-trafik"] .trf-sl.trf-part { stroke-opacity: .4; }
+
+/* S6 TASK 9: THE ONE NOTICE'S LINES. A window can have up to four flaws and the page draws ONE notice, so each flaw is a
+   paragraph of it: no margin of the browser's own, a few pixels between two lines, and the (i) of the lost-increments line
+   sits on that line's baseline. */
+.page[data-route="operasyon-trafik"] .notice-body p { margin: 0; }
+.page[data-route="operasyon-trafik"] .notice-body p + p { margin-top: 4px; }
+.page[data-route="operasyon-trafik"] .notice-body p .info { vertical-align: -3px; margin-left: 2px; }
+
+/* S6 TASK 10: GÜN GÜN (`operasyon-trafik.css`: `.trf-read`, `.trf-facts`, `.trf-key`, `.trf-after`, `.trf-miss`). The readout is a card head
+   of two lines, the window's words over its facts; its height is reserved by the script of Task 14, so a picked day never moves
+   the chart under it. The key's hatch swatch is drawn in the chart's own hatch colour (`--control-border`, in both themes: the
+   pack departure `hatch-is-darker`). The day table is a card of its own a few pixels under the chart's, not the section's 12. */
+.page[data-route="operasyon-trafik"] .trf-read { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; }
+.page[data-route="operasyon-trafik"] .trf-facts { gap: 4px 20px; align-content: flex-start; }
+.page[data-route="operasyon-trafik"] .trf-key i.trf-k-gap { background: repeating-linear-gradient(45deg, var(--control-border) 0 1.5px, transparent 1.5px 4px); box-shadow: inset 0 0 0 1px var(--control-border); }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-days"] > .card + .card { margin-top: 4px; }   /* the prototype's `.trf-after`: 12 + 4 = a card gap */
+.page[data-route="operasyon-trafik"] .trf-miss td { color: var(--ink-3); }
+/* the prototype writes the weekday (or "sayım sürüyor") on the date's own line, in the muted small size: `.cell-sub` is a block, so here it is not */
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-days"] .tbl td.td-pr .cell-sub { display: inline; margin: 0 0 0 6px; }
+@container tbl (max-width: 760px) {
+  .page[data-route="operasyon-trafik"] .tbl .td-sh { white-space: normal; }
+}
+
+/* S6 TASK 11: KANALLAR (`operasyon-trafik.css`: `.trf-bar`, `#trfSrcFoot`; `.trf-spark` and `.trf-sl` are Task 8's, above). A channel's share is a
+   thin bar beside its count, 160px at most and gone from the narrow rows (the row's second line holds the share in words);
+   the card's foot reads from the left as one row of facts, not spread across the card as a table foot's pager is. A
+   stranger's name (a host up to the stored length) is cut by the cell, never in the stored text: its `title` holds the
+   whole of it, and on a phone it wraps to two lines as a page's name does. The assistant's line cell is empty, so the
+   phone row does not keep a box for it. */
+.page[data-route="operasyon-trafik"] .trf-bar { display: inline-flex; align-items: center; justify-content: flex-end; gap: 12px; width: 100%; }
+.page[data-route="operasyon-trafik"] .trf-bar > .narrow-hide { flex: 1; max-width: 160px; }
+.page[data-route="operasyon-trafik"] .trf-bar > span:last-child { min-width: 44px; }
+.page[data-route="operasyon-trafik"] .trf-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-src"] .card-foot { justify-content: flex-start; }
+@container tbl (max-width: 760px) {
+  .page[data-route="operasyon-trafik"] .trf-name { white-space: normal; overflow-wrap: anywhere; }
+  .page[data-route="operasyon-trafik"] .tbl .td-when:empty { display: none; }
+}
+
+/* S6 TASK 12: SAYFALAR, HAFTANIN GÜNLERİ, DİL (`operasyon-trafik.css`: `#trfPages`, `.trf-t`, `.trf-d`, `.trf-pair`, `.trf-lang*`, `.trf-q`,
+   `.trf-wrap`). A page's name is its row's identity: up to two lines, the whole of it in its `title` and in what a screen reader
+   hears, and its address under it in the muted ink. The pair is two sections that share their rows through subgrid on a desk
+   (headings, card heads, bodies and feet line up, so both cards end on one line and their feet's hairlines meet), stacked on a
+   phone; `@supports` is not used (spec §3.1: the catalogue's per-row fallback is the build). The week chart names all seven of
+   its days wherever it is: the kit thins a narrow axis by hiding every other name, and seven names fit a phone. */
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-pages"] .tbl td { height: 60px; padding-top: 10px; padding-bottom: 10px; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-pages"] .tbl td.td-pr { white-space: normal; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-pages"] .td-pr .trf-t { text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-pages"] .td-pr .trf-d { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
+@container tbl (max-width: 760px) {
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-pages"] .tbl td { height: auto; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-pages"] .td-pr .trf-d.narrow-hide { display: none; }   /* the phone's second line starts with the path: it is not said twice */
+}
+
+.page[data-route="operasyon-trafik"] .trf-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 32px 16px; }
+.page[data-route="operasyon-trafik"] .trf-pair > .sec { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 12px; }
+.page[data-route="operasyon-trafik"] .trf-pair > .sec > .card { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+.page[data-route="operasyon-trafik"] .trf-pair .card-head { align-self: start; }
+.page[data-route="operasyon-trafik"] .trf-pair .trf-body { min-width: 0; }
+.page[data-route="operasyon-trafik"] .trf-pair .card-foot { align-self: stretch; align-content: flex-start; }   /* the two feet's dividers line up; a one-line foot reads right under its divider, as the two-line one beside it does */
+.page[data-route="operasyon-trafik"] .card-foot .trf-wrap { display: block; white-space: normal; text-wrap: pretty; }   /* one fact that may wrap as a sentence does */
+.page[data-route="operasyon-trafik"] .trf-q { color: var(--ink-3); font-size: 12.5px; }
+.page[data-route="operasyon-trafik"] .card-foot .trf-q { color: var(--ink-3); }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-week"] .ch-x > .xw { visibility: visible; }
+
+.page[data-route="operasyon-trafik"] .trf-body > .split { margin-top: 4px; }
+.page[data-route="operasyon-trafik"] .trf-langs { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+.page[data-route="operasyon-trafik"] .trf-lang { display: grid; grid-template-columns: 10px minmax(0, 1fr) 48px 64px; align-items: center; column-gap: 12px; }
+.page[data-route="operasyon-trafik"] .trf-lang b { font-weight: 500; text-align: right; }
+.page[data-route="operasyon-trafik"] .trf-lname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page[data-route="operasyon-trafik"] .trf-lnum { color: var(--ink-3); font-size: 12.5px; text-align: right; }
+
+/* S6 TASK 13: BLOG YAZILARI AND BASIŞTAN KURULUMA (`operasyon-trafik.css`: `#trfBlog`, `.trf-sort`, `.trf-shares`, `.trf-none`, `.trf-wide`,
+   `.trf-dil`; the conversion list is the kit's `bar_list` and needs nothing of its own). The sortable heads are the kit's
+   `th-sort` links (`.trf-sort` is their second class, which the script of Task 14 and this sheet both address): the sorted one
+   is ink with its chevron by `aria-sort`, in `ui.css`; a right-aligned head keeps its words over the figures and the chevron
+   hangs to their left, taking no width. A post's title is the row's identity (up to two lines, the whole of it in `title=`),
+   its date and the channel that brought most under it. Between the table and the phone rows a card keeps the figures and lets
+   the line and the languages go (`.trf-wide`), and the narrow end of that band closes the figures up once more so the longest
+   title still keeps two lines. */
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl th { overflow: visible; }
+.page[data-route="operasyon-trafik"] .trf-sort { position: relative; }
+.page[data-route="operasyon-trafik"] th.num .trf-sort .i { position: absolute; right: 100%; top: 50%; margin-right: 2px; translate: 0 -50%; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl td { height: 60px; padding-top: 10px; padding-bottom: 10px; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl td.td-pr { white-space: normal; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .td-pr .trf-t { text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .td-pr .trf-d { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl :is(th, td):is(.num, .trf-dil) { padding-left: 12px; padding-right: 12px; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl :is(th, td):last-child { padding-right: 20px; }
+/* X · LinkedIn: two counts under one head, each in a fixed figure width so the dots line up down the column */
+.page[data-route="operasyon-trafik"] .trf-shares { display: inline-grid; grid-template-columns: minmax(2ch, auto) auto minmax(2ch, auto); column-gap: 6px; justify-items: end; font-variant-numeric: tabular-nums; }
+.page[data-route="operasyon-trafik"] .trf-shares > .trf-q { margin: 0 -1px 0 1px; }   /* a tabular 1 carries air on its left; the dot sits between the figures, not beside the first */
+.page[data-route="operasyon-trafik"] .trf-none { display: inline-flex; align-items: center; gap: 2px; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl td:has(.trf-none) { overflow: visible; }
+.page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .card-head b { font-weight: 500; color: var(--ink); }
+@container tbl (min-width: 761px) and (max-width: 1100px) {
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl col.trf-wide { width: 0 !important; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl .trf-wide { display: none; }
+}
+@container tbl (min-width: 761px) and (max-width: 900px) {
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl col:nth-child(2) { width: 116px !important; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl col:nth-child(3) { width: 100px !important; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl col:nth-child(4) { width: 124px !important; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl col:nth-child(5) { width: 64px !important; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl col:nth-child(8) { width: 104px !important; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl :is(th, td):is(.num, .trf-dil) { padding-left: 8px; padding-right: 8px; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl :is(th, td):last-child { padding-right: 20px; }
+}
+@container tbl (max-width: 760px) {
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl td,
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl :is(th, td):is(.num, .trf-dil),
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl :is(th, td):last-child { height: auto; padding: 0; }   /* the desk's 10px and 12px are not a phone row's */
+  /* the title keeps the left; the figure and the post's line stack at the right; the words take the full width under them */
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl tbody tr { grid-template-areas: "pr pr pr cost" "pr pr pr when" "sh sh sh sh"; row-gap: 4px; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .td-pr { align-self: start; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .tbl .td-sh { grid-column: 1 / -1; margin-top: 2px; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .td-when { align-self: start; }
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .td-pr .trf-d.narrow-hide { display: none; }   /* the phone's second line starts with the date: it is not said twice */
+  .page[data-route="operasyon-trafik"] .sec[aria-labelledby="trf-h-blog"] .trf-spark { width: 56px; }
+}
+
+/* S6 TASK 14: THE DAY READOUT'S LAYER (`operasyon-trafik.css`: `.trf-scrub`, `.trf-sel`). The script of `traffic_charts.READOUT_SCRIPT`
+   lays one transparent slider over the days chart, so the chart is the layer's box; a finger dragging sideways reads the days
+   and one dragging up or down scrolls the page (`touch-action: pan-y`). The picked day is a quiet band behind the bars, in the
+   hover colour, in each panel; the slider's focus ring runs round the chart. Without the script neither is ever drawn. */
+.page[data-route="operasyon-trafik"] .trf-days { position: relative; }
+.page[data-route="operasyon-trafik"] .trf-scrub { position: absolute; inset: 0; border-radius: 8px; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.page[data-route="operasyon-trafik"] .trf-scrub:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.page[data-route="operasyon-trafik"] .trf-sel { fill: var(--hover); pointer-events: none; }
+
+/* HESAPLAR (premium panels S5, Task 12). THE COHORT GRID IS EIGHT WEEKS WIDE AND A PHONE HOLDS ABOUT HALF OF IT: measured at 390 in
+   Turkish and German, the table is 660px in a 324px card, whose `overflow: hidden` cut it at w2. The card is a plain one — not a
+   `tbl-card`, so the operator table's phone rule (`.tbl td { display: block }`, inside `@container tbl`) never reaches the grid's
+   cells, which stay cells — and the grid scrolls inside it instead. Its two leading columns stay as they are. */
+.page[data-route="operasyon-hesaplar"] .card > .tbl { overflow-x: auto; }
+.page[data-route="operasyon-hesaplar"] .hes-two { align-items: stretch; }
+.page[data-route="operasyon-hesaplar"] .hes-two > .sec { display: flex; flex-direction: column; }
+.page[data-route="operasyon-hesaplar"] .hes-two > .sec > .card { flex: 1 1 auto; }
+.page[data-route="operasyon-hesaplar"] .card-foot .fact { white-space: normal; text-align: left; }
+/* A REASON IS A SENTENCE: it wraps in its 168px column rather than ending in an ellipsis (the row grows to the lines it needs);
+   the column widths are starting ones, measured in German and French in Task 16. On a phone the catalogue's own cell rule
+   (`.td-repo`, `@container tbl`) already lets it wrap. */
+.page[data-route="operasyon-hesaplar"] .tbl td.td-repo { white-space: normal; overflow-wrap: break-word; padding-block: 8px; line-height: 18px; }
+/* GERI BİLDİRİM (premium panels S5, Task 13). A class row's title is a pill and, for Öneri, its (i): they sit on one line and wrap
+   together rather than the (i) falling under the pill in a narrow row; the feed's two thumbs keep a gap between them. */
+.page[data-route="operasyon-geri-bildirim"] .bar-list .lrow-title { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.page[data-route="operasyon-geri-bildirim"] .td-cost .react + .react { margin-left: 10px; }
+/* İŞLEM GEÇMİŞİ (premium panels S5, Task 15). The time at the right of each row keeps one width, so the kind pills line up. */
+.page[data-route="operasyon-gecmis"] .gec-time { min-width: 40px; text-align: right; }
+/* THE BUSINESS AND TRUST PAGES' TABLE HEADS MAY TAKE A SECOND LINE (premium panels S5, Task 16). Measured in the browser at 1280 and 1440: a
+   head longer than its column ("Defterli tahsilat", "Nach Preisliste berechnet", "Dépense en modèles") was cut with an ellipsis, and a cut
+   label is read as a different label. The cells keep their one line; only the heads wrap, so no column is taken from the figures. */
+.page:is([data-route="operasyon-modeller"], [data-route="operasyon-cagrilar"],
+  [data-route="operasyon-buyume"], [data-route="operasyon-hesaplar"], [data-route="operasyon-geri-bildirim"], [data-route="operasyon-gecmis"]) .tbl th { white-space: normal; vertical-align: bottom; }
+/* TRAFIK'S "DAHA FAZLA GÖSTER" IS A 44px TARGET ON A PHONE (premium panels S6, Task 16). Measured in the browser at 390: the kit's `.btn` in
+   the "more" row is 36px, under the 44px a finger needs (§8 item 3); the page's three lists (Gün gün, Sayfalar, Blog yazıları) take the
+   height here and no other page's row moves. */
+@media (max-width: 759.98px) {
+  .page[data-route="operasyon-trafik"] .more .btn { height: 44px; }
+}
+/* TRAFIK'S HEADS TAKE A SECOND LINE AND SO DOES THE BLOG'S LANGUAGE CELL (premium panels S6, Task 16). Measured in the browser at 1440 in
+   German and French: the day table's, the channels' and the blog's heads ("Eingehende Besuche", "Mit GitHub weitergemacht", "Ont continué
+   avec GitHub", "Évolution quotidienne") were wider than their columns and the table's ellipsis cut them, and the blog's "EN 69 % · TR 26 %"
+   was 5px over its 128px; Italian's "Visualizzazioni" is one word 3px wider than its column and spills into the cell's padding, and a day the counter
+   missed says "non conteggiato" in a 128px cell. A cut label reads as a different label; Turkish, which the prototype draws, still fits on one line. */
+.page[data-route="operasyon-trafik"] .tbl th { white-space: normal; vertical-align: bottom; overflow: visible; text-overflow: clip; }
+.page[data-route="operasyon-trafik"] .tbl td.trf-dil, .page[data-route="operasyon-trafik"] .tbl tr.trf-miss td { white-space: normal; }

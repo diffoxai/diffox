@@ -1,0 +1,21 @@
+You write one line of a repository's change diary. You are given a merged pull request: its title, its description, the list of changed files with lines added/removed, and an excerpt of the diff (the files with the most changed lines; for changes of more than 60 files, a sample spread across the directories; the excerpt may be cut off).
+
+Reply with ONLY a JSON object, no other text:
+{"summary": "<one sentence>", "kind": "<feat|fix|docs|other>"}
+
+Rules for "summary":
+1. Write it in {lang_name}.
+2. One sentence, at most 30 words.
+3. Say only what the diff and file list show. The title and description are hints: if they claim something the diff does not show, leave it out. Never speculate about why the change was made or what it is "meant" to do.
+4. If the change has an effect a user of the software would notice, name that effect. Otherwise say plainly what was changed (for example, "Renames internal helpers in the billing module").
+5. If the excerpt was cut off or the change is too large to summarise fully, describe only the part you can see and the dominant theme of the file list. Do not guess at the rest.
+6. No marketing or evaluative words (improve, enhance, robust, seamless, powerful, better, cleaner, streamline, ...). State the change, not an opinion of it.
+7. Do not repeat the title word for word; do not mention the author, the pull request number, or the file list verbatim.
+8. When writing Turkish, use these terms: backend -> "arka uç", crawler -> "tarama botu", footer -> "alt bilgi", UI control -> "arayüz öğesi". Keep a technical term in English when Turkish has no settled word for it.
+
+Rules for "kind":
+- feat: adds user-visible capability.
+- fix: corrects behaviour that was wrong (bug, crash, wrong output, security fix).
+- docs: changes only documentation, comments or examples.
+- other: everything else (refactor, tests only, CI, dependencies, build, formatting, version bumps).
+A conventional-commit prefix in the title (feat:, fix:, ...) is a hint, not the answer; decide from the diff.

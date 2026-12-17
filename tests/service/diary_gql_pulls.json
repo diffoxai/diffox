@@ -1,0 +1,440 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "pageInfo": {
+          "hasNextPage": true,
+          "endCursor": "Y3Vyc29yOnYyOpK0MjAyNi0wOS0wNVQxMDowNDozMFrPAAAAAJnnBPw="
+        },
+        "nodes": [
+          {
+            "number": 1369,
+            "title": "Write the team page on slow networks during import",
+            "updatedAt": "2026-10-24T15:26:37Z",
+            "mergedAt": "2026-10-24T15:26:36Z",
+            "baseRefName": "main",
+            "headRefName": "oturabud-abit-gevosib",
+            "isCrossRepository": false,
+            "author": {
+              "__typename": "User",
+              "login": "pell"
+            },
+            "mergedBy": {
+              "__typename": "User",
+              "login": "pell"
+            },
+            "mergeCommit": {
+              "oid": "e8a8cefecc5e9d9bb48420ceecc6896bb45c717a"
+            },
+            "changedFiles": 2,
+            "additions": 15,
+            "deletions": 0,
+            "files": {
+              "totalCount": 2,
+              "nodes": [
+                {
+                  "path": "app/mipefivakim/app/rabor_domositara.rb"
+                },
+                {
+                  "path": "test/mipefivakim/app/rabor_domositara_test.rb"
+                }
+              ]
+            },
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "author": {
+                      "date": "2026-10-24T16:25:02+01:00"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 1362,
+            "title": "Bump vora/setup-vora from 1.329.0 to 1.331.0",
+            "updatedAt": "2026-10-23T09:56:50Z",
+            "mergedAt": "2026-10-22T17:52:04Z",
+            "baseRefName": "main",
+            "headRefName": "dependabot/github_actions/vora/setup-vora-1.331.0",
+            "isCrossRepository": false,
+            "author": {
+              "__typename": "Bot",
+              "login": "dependabot"
+            },
+            "mergedBy": {
+              "__typename": "User",
+              "login": "pell"
+            },
+            "mergeCommit": {
+              "oid": "5eda194e8500d571200d59043d6a6c5686502b3e"
+            },
+            "changedFiles": 1,
+            "additions": 4,
+            "deletions": 4,
+            "files": {
+              "totalCount": 1,
+              "nodes": [
+                {
+                  "path": ".github/workflows/ci.yml"
+                }
+              ]
+            },
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "author": {
+                      "date": "2026-10-22T05:52:46Z"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "number": 1259,
+            "title": "Mark the font loader",
+            "updatedAt": "2026-10-14T21:42:41Z",
+            "mergedAt": "2026-09-20T07:09:26Z",
+            "baseRefName": "main",
+            "headRefName": "gogurifo",
+            "isCrossRepository": false,
+            "author": {
+              "__typename": "User",
+              "login": "pell"
+            },
+            "mergedBy": {
+              "__typename": "User",
+              "login": "pell"
+            },
+            "mergeCommit": {
+              "oid": "4c9d93d7cf93ddaa9461da7ccb74227af0b211ac"
+            },
+            "changedFiles": 121,
+            "additions": 1806,
+            "deletions": 1809,
+            "files": {
+              "totalCount": 121,
+              "nodes": [
+                {
+                  "path": "AGENTS.md"
+                },
+                {
+                  "path": "app/fekazi/robodu/zifut/uneporof.svg"
+                },
+                {
+                  "path": "app/fekazi/robodu/zifut/mebafo.svg"
+                },
+                {
+                  "path": "app/fekazi/ufagulikapo/iker-ipufof.css"
+                },
+                {
+                  "path": "app/fekazi/ufagulikapo/epok-tonodi.css"
+                },
+                {
+                  "path": "app/fekazi/ufagulikapo/sorob-tonodi-robumuvos.css"
+                },
+                {
+                  "path": "app/fekazi/ufagulikapo/pobogi.css"
+                },
+                {
+                  "path": "app/fekazi/ufagulikapo/zavuguzo.css"
+                },
+                {
+                  "path": "app/fekazi/zavuguzo/odolubotudo.css"
+                },
+                {
+                  "path": "app/fekazi/zavuguzo/pifukekuma.css"
+                },
+                {
+                  "path": "app/mipefivakim/app/asok_resol_domositara.rb"
+                },
+                {
+                  "path": "app/mipefivakim/app/resol_domositara.rb"
+                },
+                {
+                  "path": "app/mipefivakim/app/rabor/arekoku_domositara.rb"
+                },
+                {
+                  "path": "app/mipefivakim/app/rabor_domositara.rb"
+                },
+                {
+                  "path": "app/mipefivakim/ofedokoz/otisime_sudazelabe.rb"
+                },
+                {
+                  "path": "app/ilepopo/app/irirenomi_elepur.rb"
+                },
+                {
+                  "path": "app/ilepopo/app/rabor_elepur.rb"
+                },
+                {
+                  "path": "app/ilepopo/app_elepur.rb"
+                },
+                {
+                  "path": "app/usovuruzab/mipefivakim/abit_liniregore_domositara.js"
+                },
+                {
+                  "path": "app/usovuruzab/mipefivakim/vinun_tasuz_domositara.js"
+                },
+                {
+                  "path": "app/usovuruzab/mipefivakim/nubapo_domositara.js"
+                },
+                {
+                  "path": "app/usovuruzab/mipefivakim/renabin_enad_domositara.js"
+                },
+                {
+                  "path": "app/zunat/agozu/pebaf/new.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/irirenomi/_egagi.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/irirenomi/_zuzusipem.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/irirenomi/_umevutufutu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/irirenomi/_izaboti_odagevi.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/irirenomi/_onizimide.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/irirenomi/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/ipera/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/ipera/abube/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/_epuvamet_otisime.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/_epuvamet_bidudem.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/_ofimi_odulo.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/_otisime_kasibi.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/_sudazelabe_tesesura.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/_zubasil_otisime.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/_zubasil_mafad.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/_zubasil_bidudem.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pifepepu/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/asok_resol/_orul.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/asok_resol/_pavisovu_vepot.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/asok_resol/rive.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/asok_resol/new.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pedekopufuv/_risi.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pedekopufuv/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/resol/_ofimi_odulo.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/resol/_orul.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/resol/_ikez.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/resol/_pavisovu_vepot.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/resol/_uveb_nubapo.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/resol/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/resol/abube/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_ofimi_odulo.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_oveba_famoka.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_orul.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_gidu_nubapo.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_taso_desiz_afimi_bidudem.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_abit.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_rabor_seve.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_ikusolu_ubabiz.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_pavisovu_ubabiz.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_pavisovu_lanake.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_pavisovu_vepot.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_vinun_tasuz.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/_renabin_enad_ubabiz.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/nuru/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/rabor/abube/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/_kasibi.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/_num.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/_bidudem.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/lidor/_orul.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/mifenob/_orul.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/api/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/gigitopila/_orul.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/gigitopila/_totoma_akefeno.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/gigitopila/_totoma_nilib.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/gigitopila/_vobas_daba.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/apagarim/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/ipera/_orul.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/ipera/_napobuse_vaviri.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/tofezi_epok/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/rupisap/_rupisap.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/rupisap/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/oranabanas_ameki/_oranabanas_okaz.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/oranabanas_ameki/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/vepifasilagot/_teto_uvupa.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/vepifasilagot/sotafosomuvuz/new.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/vepifasilagot/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/vepifasilagot/izanot/podu.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/pavisovu/vobas_usosul/benop.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/upoton/_iker_vami.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/upoton/_tosupod.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/upoton/_sasani.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/upoton/_kemad.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/upoton/_silekom.html.erb"
+                },
+                {
+                  "path": "app/zunat/app/upoton/_ogu.html.erb"
+                }
+              ]
+            },
+            "commits": {
+              "nodes": [
+                {
+                  "commit": {
+                    "author": {
+                      "date": "2026-09-18T23:28:11+01:00"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

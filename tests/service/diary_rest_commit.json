@@ -1,0 +1,24 @@
+{
+  "sha": "e8a8cefecc5e9d9bb48420ceecc6896bb45c717a",
+  "stats": {
+    "total": 15,
+    "additions": 15,
+    "deletions": 0
+  },
+  "files": [
+    {
+      "filename": "app/mipefivakim/app/rabor_domositara.rb",
+      "status": "modified",
+      "additions": 5,
+      "deletions": 0,
+      "changes": 5
+    },
+    {
+      "filename": "test/mipefivakim/app/rabor_domositara_test.rb",
+      "status": "modified",
+      "additions": 10,
+      "deletions": 0,
+      "changes": 10
+    }
+  ]
+}

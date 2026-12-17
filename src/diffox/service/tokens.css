@@ -1,0 +1,92 @@
+/* diffox — the palette, and the only place it is written down.
+
+   TWO SURFACES, ONE DESIGN. `ui.css` dresses the panels and `landing.html` the front
+   door, and for a while both of them declared these twenty-five values, twenty-five
+   of them byte-identical. `CLAUDE.md`: where the same derivation is written by hand
+   in several places, the duplication IS the defect. It is one edit wide — change
+   `--cta` here and forget it there, and the panels render the new button while the
+   front door renders the old one.
+
+   NEITHER SURFACE LINKS THIS FILE; both INLINE it. `ui.py` concatenates it into the
+   stylesheet it serves, and `landing.py` substitutes it into the template's own marker
+   (the literal is not spelled here, so an inlined copy of this file cannot look like one) — because the landing's own rule is that the box's one anonymous surface makes
+   no external request, and a second round-trip before first paint is the wrong price to
+   pay for de-duplication. What is shared is the SOURCE, not a fetch.
+
+   WHAT IS NOT HERE. Tokens only one surface has (`--sheet`, `--rail`, `--data` and the
+   rest of the panels' furniture; the landing's `--shadow-card` and `--avatar`) stay with
+   the surface that has them. So does `--fg-2`: the panels carry three ink tiers and had
+   to spread the second to keep them three, the front door carries two and did not, and a
+   value that differs on purpose is not a copy.
+
+   THE STAGE AND THE ONE BUTTON ARE ONE GREEN: `#035135`, the ground the
+   fox mark was drawn on, so the front door, the button and the panels' stage are one colour.
+   `--fox-mark` on paper moved to `#B84A08` (4.8:1); `--fox` itself stays `#F77F17` - the
+   redder `#F86020` the design round used measured 2.99:1 on the new stage, under the 3:1 a
+   mark owes, and the tests are what said so.
+
+   THE DARK THEME CHANGES RANK, NOT COLOUR. The page drops BELOW the stage and the stage
+   becomes the lightest heavy surface — the same figure/ground relation read from the
+   other side, because a dark green card on a dark green page is nothing at all. Every
+   colour below is named again under `[data-theme="dark"]`, including the ones that do
+   not move, so a token cannot inherit paper by accident. */
+:root {
+  --bg: #FAFAF7;
+  --fg: #14261B;
+  --line: rgba(18,58,32,.12); --line-2: rgba(18,58,32,.24);
+  --wash: rgba(18,58,32,.04);
+  /* THE PRIMARY ACTION IS A RE-RANKING, like the stage. On paper the CTA is the darkest
+     thing on the page — 13.74:1 above it, the heaviest object there is — and a dark
+     theme that simply follows `--card` down leaves it at 1.66:1: a button that has
+     stopped being a shape. In the dark the heaviest thing is the LIGHTEST one, so this
+     inverts rather than following. */
+  --cta: #035135; --cta-hover: #0A5E3E; --cta-ink: #F4EBD9;
+  /* the card's cream is a SECOND cream: #F9E1BA rules and washes, #F4EBD9 type. */
+  --cream: #F9E1BA;
+  --card: #035135;
+  --cline: color-mix(in srgb, var(--cream) 12%, transparent);
+  --cline-2: color-mix(in srgb, var(--cream) 22%, transparent);
+  /* the second and third tiers moved up with the stage: on `#035135` the old .66 and .57 read at 4.39:1 and
+     under, `palette.contrast` says; .74 and .68 carry 4.5:1 with a little room. */
+  --cfg: #F4EBD9; --cfg-2: rgba(244,235,217,.74); --cfg-3: rgba(244,235,217,.68);
+  /* --fox fills, --fox-mark is drawn ON a surface and carries its own 3:1. Two jobs. */
+  --fox: #EC6C2A; --fox-mark: #B84A08; --fox-ink: #A84800;
+  --green: #2A7040; --red: #9C1F2B;
+  /* the second line of a two-series chart (cost beside charge): the approved study's blue, a data colour */
+  --blue: #326DB0;
+  --data-green: #035135; --data-green-soft: #E9F2ED;
+  --shadow: 0 18px 40px -18px rgba(16,48,28,.35);
+  /* each face's stand-in second: a local face told to set a line as Geist sets it, so the swap moves nothing
+     (`landing.html`, the rules after the faces; a script works them out) */
+  --sans: "Geist", "Geist Fallback", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease: cubic-bezier(.16,1,.3,1);
+}
+/* THE DARK THEME IS A CHOICE, NOT THE SYSTEM'S. Every page opens light; the front door's switch and
+   the panels' Appearance setting stamp `data-theme="dark"` on <html> for a visitor who picks dark, and that attribute is
+   the only way in. Until then the same block was written a second time under `prefers-color-scheme`, so a dark OS
+   turned the site dark unasked; with the system out of the decision that copy had nothing left to do and went. */
+:root[data-theme="dark"] {
+    --bg: #0A1810;
+    --fg: #E6E3D6;
+    --line: rgba(159,211,176,.15); --line-2: rgba(159,211,176,.26);
+    --wash: rgba(159,211,176,.05);
+    --cta: #0E7848; --cta-hover: #187A50; --cta-ink: #F4EBD9;
+    /* the card is dark on either ground, so its cream does not move */
+    --cream: #F9E1BA;
+    /* the stage, lifted: 1.66:1 above the page, and the avatar tile a step under it */
+    --card: #035135;
+    --cline: color-mix(in srgb, var(--cream) 14%, transparent);
+    --cline-2: color-mix(in srgb, var(--cream) 24%, transparent);
+    --cfg: #F4EBD9; --cfg-2: rgba(244,235,217,.74); --cfg-3: rgba(244,235,217,.68);
+    /* on paper a mark needs a DARKER orange to carry 3:1; on this ground a brighter
+       one. The two tokens coincide here, and the jobs still do not. */
+    --fox: #EC6C2A; --fox-mark: #EC6C2A; --fox-ink: #FFB169;
+    --green: #82D69F; --red: #EE7A87;
+    --blue: #8DB9EC;
+    --data-green: #91B8A1; --data-green-soft: #202C25;
+    --shadow: 0 18px 40px -18px rgba(0,0,0,.66);
+    /* the faces and the easing are NOT restated here. A colour is named again even when
+       it does not move, so the decision is written down; a value with no theme decision
+       to make is just a second copy — in the one file that exists to remove those. */
+}

@@ -1,0 +1,39 @@
+{
+  "data": {
+    "repository": {
+      "c0": {
+        "parents": {
+          "totalCount": 2
+        },
+        "associatedPullRequests": {
+          "nodes": [
+            {
+              "number": 1345,
+              "merged": true,
+              "baseRefName": "main",
+              "headRefName": "navobe-mosede",
+              "isCrossRepository": false
+            }
+          ]
+        }
+      },
+      "c1": {
+        "parents": {
+          "totalCount": 1
+        },
+        "associatedPullRequests": {
+          "nodes": [
+            {
+              "number": 1369,
+              "merged": true,
+              "baseRefName": "main",
+              "headRefName": "oturabud-abit-gevosib",
+              "isCrossRepository": false
+            }
+          ]
+        }
+      },
+      "c2": null
+    }
+  }
+}

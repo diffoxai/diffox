@@ -1,0 +1,79 @@
+[build-system]
+# 77 is the first setuptools that reads `license` as an SPDX expression and `license-files`.
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diffox"
+version = "0.0.0"
+description = "diffox: an AI reviewer for pull requests"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "LICENSES/*.txt"]
+requires-python = ">=3.12"
+dependencies = [
+    # The floor is the version the engine was resolved, installed and tested against:
+    # every structured call sends `output_config`, which older SDKs reject.
+    "anthropic>=0.120.2",
+    "google-genai>=2.14",
+    # The suggestion gate's Python half (`fix/names.py`).
+    "pyflakes>=4.1",
+    # Imported by name (`llm/openrouter.py`'s gateway calls, `service/own_key.py`'s key check), so declared:
+    # it used to arrive only through `anthropic`, whose 2.x line depends on `httpx2` instead.
+    "httpx>=0.28",
+    "tree-sitter>=0.23",
+    "tree-sitter-language-pack>=0.9",
+    "unidiff>=0.7.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+# The server that runs the engine for a GitHub App: a web server, a Postgres driver and the App's
+# signing. An extra, so a consumer who only calls `review()` installs none of it.
+service = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "psycopg[binary]>=3.2",
+    "PyJWT[crypto]>=2.9",
+    "cryptography>=43",
+]
+
+[project.urls]
+Homepage = "https://diffox.ai"
+
+[project.scripts]
+diffox = "diffox.harness.cli:main"
+diffox-service = "diffox.service.serve:main"
+diffox-worker = "diffox.service.worker:main"
+diffox-reconcile = "diffox.service.deliveries:main"
+diffox-thumbs = "diffox.service.thumbs:main"
+diffox-osv-refresh = "diffox.service.osv_refresh:main"
+diffox-migrate = "diffox.service.db:main"
+diffox-installations = "diffox.service.admin:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["diffox*"]
+
+[tool.setuptools.package-data]
+# Read at run time: the pictures a review comment shows, the standard JavaScript globals the
+# suggestion gate checks names against, and the server's schema, styles, string tables and images.
+diffox = ["comment/img/*.svg", "fix/js_globals.txt", "service/schema.sql", "service/*.css",
+          "service/strings/*.json", "service/icons/*.ico", "service/icons/*.png", "service/img/*.webp",
+          "service/img/*.svg"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# `l` is this codebase's name for a lens.
+"tests/**" = ["E741"]
+
+[tool.pytest.ini_options]
+# "." is on the path so `tests.fakes` and the other helpers resolve as namespace packages.
+pythonpath = [".", "src"]
+testpaths = ["tests"]

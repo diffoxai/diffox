@@ -1,0 +1,29 @@
+{
+  "model": "claude-sonnet-5-5",
+  "provider": "anthropic",
+  "served": "claude-sonnet-5-5",
+  "input": 495,
+  "output": 67,
+  "thoughts": null,
+  "cached": 0,
+  "uncached_input": 495,
+  "cache_write": 0,
+  "cache_read": 0,
+  "finish": "end_turn",
+  "stop_reason": "end_turn",
+  "blocks": [
+    "text"
+  ],
+  "max_tokens": 64000,
+  "effort": "low",
+  "stage": "intent",
+  "label": null,
+  "cost_source": "table",
+  "cost": 0.00166,
+  "seconds": 2.41,
+  "started_at": 1791140213.961836,
+  "attempt": 0,
+  "slept": null,
+  "outcome": "ok",
+  "reason": null
+}

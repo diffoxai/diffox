@@ -1,0 +1,115 @@
+{
+  "absorbed": {
+    "finding": {
+      "anchor": {
+        "end_line": 11,
+        "existing_code": "    def test_from_dict_empty_array(self):\n        data: dict[str, Any] = {}\n        result = AssignmentSource.from_dict(data)\n        assert result is None"
+      },
+      "category": "test_coverage",
+      "confidence": 0.286,
+      "contributing_lenses": [
+        "Convention"
+      ],
+      "evidence_class": "defect",
+      "file": "tests/sentry/integrations/services/test_assignment_source.py",
+      "lens": "correctness",
+      "line": 8,
+      "self_confidence": 0.95,
+      "severity": "low"
+    },
+    "finding_id": "117f9efa019b",
+    "fingerprint": "7ef4047cd72e",
+    "published": false,
+    "review_id": "200b3a509780f5f85519a546582a343ad8e31c7fa702a188afe57e29631dd2a9",
+    "trace": [
+      {
+        "passed": true,
+        "stage": "DEDUP"
+      },
+      {
+        "passed": true,
+        "stage": "K0"
+      },
+      {
+        "passed": false,
+        "stage": "FLOOR"
+      }
+    ]
+  },
+  "published": {
+    "finding": {
+      "anchor": {
+        "end_line": 28,
+        "existing_code": "    def to_dict(self) -> dict[str, Any]:\n        return asdict(self)"
+      },
+      "category": "correctness",
+      "confidence": 0.5660000000000001,
+      "contributing_lenses": [
+        "Data Integrity & Migration",
+        "Silent Failure Hunter"
+      ],
+      "evidence_class": "defect",
+      "file": "src/sentry/integrations/services/assignment_source.py",
+      "lens": "silent_failure",
+      "lens_title": "Silent Failure Hunter",
+      "line": 27,
+      "self_confidence": 0.95,
+      "severity": "high"
+    },
+    "finding_id": "7d9c32f6bb0c",
+    "fingerprint": "408233fe0136",
+    "published": true,
+    "review_id": "200b3a509780f5f85519a546582a343ad8e31c7fa702a188afe57e29631dd2a9",
+    "trace": [
+      {
+        "passed": true,
+        "stage": "DEDUP"
+      },
+      {
+        "passed": true,
+        "stage": "K0"
+      },
+      {
+        "passed": true,
+        "stage": "K1"
+      },
+      {
+        "passed": true,
+        "stage": "K2"
+      }
+    ]
+  },
+  "unanchored": {
+    "finding": {
+      "anchor": {
+        "end_line": 0,
+        "existing_code": ""
+      },
+      "category": "correctness",
+      "confidence": 0.26,
+      "contributing_lenses": [
+        "Prose vs Code"
+      ],
+      "evidence_class": "discrepancy",
+      "file": "packages/trpc/server/routers/viewer/calendars/connectedCalendars.handler.ts",
+      "lens": "correctness",
+      "line": 0,
+      "self_confidence": 0.0,
+      "severity": "medium"
+    },
+    "finding_id": "bf86a1cb9103",
+    "fingerprint": null,
+    "published": false,
+    "review_id": "92afc8e82d20da203f03a0a1a4743f00d1a3953735f9f2a22e32585d1f896966",
+    "trace": [
+      {
+        "passed": true,
+        "stage": "DEDUP"
+      },
+      {
+        "passed": false,
+        "stage": "K0"
+      }
+    ]
+  }
+}

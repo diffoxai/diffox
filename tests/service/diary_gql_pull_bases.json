@@ -1,0 +1,32 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "pageInfo": {
+          "hasNextPage": true,
+          "endCursor": "Y3Vyc29yOnYyOpK0MjAyNi0wOS0wNVQxMDowNDozMFrPAAAAAJnnBPw="
+        },
+        "nodes": [
+          {
+            "number": 1369,
+            "baseRefName": "main",
+            "mergedAt": "2026-10-24T15:26:36Z",
+            "updatedAt": "2026-10-24T15:26:37Z"
+          },
+          {
+            "number": 1362,
+            "baseRefName": "main",
+            "mergedAt": "2026-10-22T17:52:04Z",
+            "updatedAt": "2026-10-23T09:56:50Z"
+          },
+          {
+            "number": 1259,
+            "baseRefName": "main",
+            "mergedAt": "2026-09-20T07:09:26Z",
+            "updatedAt": "2026-10-14T21:42:41Z"
+          }
+        ]
+      }
+    }
+  }
+}

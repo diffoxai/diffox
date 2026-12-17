@@ -1,0 +1,551 @@
+{
+ "results": [
+  {
+   "source": {
+    "path": "/tmp/repo/uv.lock",
+    "type": "lockfile"
+   },
+   "packages": [
+    {
+     "package": {
+      "name": "annotated-doc",
+      "version": "0.0.5",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/annotated-doc@0.0.5"
+     }
+    },
+    {
+     "package": {
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/annotated-types@0.8.0"
+     }
+    },
+    {
+     "package": {
+      "name": "pyasn1",
+      "version": "0.6.4",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/pyasn1@0.6.4"
+     },
+     "groups": [
+      {
+       "ids": [
+        "GHSA-2qm8-x737-gmw5"
+       ],
+       "aliases": [
+        "CVE-2026-119196",
+        "GHSA-2qm8-x737-gmw5"
+       ],
+       "max_severity": "7.5"
+      },
+      {
+       "ids": [
+        "GHSA-9m75-vc3g-4x39"
+       ],
+       "aliases": [
+        "CVE-2026-119195",
+        "GHSA-9m75-vc3g-4x39"
+       ],
+       "max_severity": "7.5"
+      },
+      {
+       "ids": [
+        "GHSA-fm9c-5rcf-2q5p"
+       ],
+       "aliases": [
+        "CVE-2026-119194",
+        "GHSA-fm9c-5rcf-2q5p"
+       ],
+       "max_severity": "7.5"
+      },
+      {
+       "ids": [
+        "GHSA-mm57-4v3p-rchx"
+       ],
+       "aliases": [
+        "CVE-2026-119197",
+        "GHSA-mm57-4v3p-rchx"
+       ],
+       "max_severity": "7.5"
+      }
+     ],
+     "vulnerabilities": [
+      {
+       "affected": [
+        {
+         "database_specific": {
+          "last_known_affected_version_range": "<= 0.6.4",
+          "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-2qm8-x737-gmw5/GHSA-2qm8-x737-gmw5.json"
+         },
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "pyasn1",
+          "purl": "pkg:pypi/pyasn1"
+         },
+         "ranges": [
+          {
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "0.6.5"
+            }
+           ],
+           "type": "ECOSYSTEM"
+          }
+         ],
+         "versions": [
+          "0.0.10a",
+          "0.0.11a",
+          "0.0.12a",
+          "0.0.13",
+          "0.0.13a",
+          "0.0.13b",
+          "0.0.6a",
+          "0.0.9a",
+          "0.1.1",
+          "0.1.2",
+          "0.1.3",
+          "0.1.4",
+          "0.1.5",
+          "0.1.6",
+          "0.1.7",
+          "0.1.8",
+          "0.1.9",
+          "0.2.1",
+          "0.2.2",
+          "0.2.3",
+          "0.3.1",
+          "0.3.2",
+          "0.3.3",
+          "0.3.4",
+          "0.3.5",
+          "0.3.6",
+          "0.3.7",
+          "0.4.1",
+          "0.4.2",
+          "0.4.3",
+          "0.4.4",
+          "0.4.5",
+          "0.4.6",
+          "0.4.7",
+          "0.4.8",
+          "0.5.0",
+          "0.5.1",
+          "0.6.0",
+          "0.6.1",
+          "0.6.2",
+          "0.6.3",
+          "0.6.4"
+         ]
+        }
+       ],
+       "aliases": [
+        "CVE-2026-119196"
+       ],
+       "database_specific": {
+        "cwe_ids": [
+         "CWE-407"
+        ],
+        "github_reviewed": true,
+        "github_reviewed_at": "2026-10-30T23:07:04Z",
+        "nvd_published_at": "2026-10-29T20:17:30Z",
+        "severity": "HIGH"
+       },
+       "details": "## Summary\n\nMade-up details for GHSA-2qm8-x737-gmw5 in pyasn1.\n\n## Technical details\n\nThe advisory database's own text is not carried in this fixture, which keeps osv-scanner's shape; `tests/security/test_deps.py` holds that the parser reads neither this field nor the summary.",
+       "id": "GHSA-2qm8-x737-gmw5",
+       "modified": "2026-10-30T23:15:04.525223875Z",
+       "published": "2026-10-30T23:07:04Z",
+       "references": [
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/security/advisories/GHSA-2qm8-x737-gmw5"
+        },
+        {
+         "type": "ADVISORY",
+         "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-119196"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/pull/132"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/commit/73ba7b043cc7e92cb37f16f2c955bff93b0e6f6c"
+        },
+        {
+         "type": "PACKAGE",
+         "url": "https://github.com/pyasn1/pyasn1"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/releases/tag/v0.6.5"
+        }
+       ],
+       "schema_version": "1.9.2",
+       "severity": [
+        {
+         "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+         "type": "CVSS_V3"
+        }
+       ],
+       "summary": "Made-up summary for GHSA-2qm8-x737-gmw5 in pyasn1"
+      },
+      {
+       "affected": [
+        {
+         "database_specific": {
+          "last_known_affected_version_range": "<= 0.6.4",
+          "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-9m75-vc3g-4x39/GHSA-9m75-vc3g-4x39.json"
+         },
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "pyasn1",
+          "purl": "pkg:pypi/pyasn1"
+         },
+         "ranges": [
+          {
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "0.6.5"
+            }
+           ],
+           "type": "ECOSYSTEM"
+          }
+         ],
+         "versions": [
+          "0.0.10a",
+          "0.0.11a",
+          "0.0.12a",
+          "0.0.13",
+          "0.0.13a",
+          "0.0.13b",
+          "0.0.6a",
+          "0.0.9a",
+          "0.1.1",
+          "0.1.2",
+          "0.1.3",
+          "0.1.4",
+          "0.1.5",
+          "0.1.6",
+          "0.1.7",
+          "0.1.8",
+          "0.1.9",
+          "0.2.1",
+          "0.2.2",
+          "0.2.3",
+          "0.3.1",
+          "0.3.2",
+          "0.3.3",
+          "0.3.4",
+          "0.3.5",
+          "0.3.6",
+          "0.3.7",
+          "0.4.1",
+          "0.4.2",
+          "0.4.3",
+          "0.4.4",
+          "0.4.5",
+          "0.4.6",
+          "0.4.7",
+          "0.4.8",
+          "0.5.0",
+          "0.5.1",
+          "0.6.0",
+          "0.6.1",
+          "0.6.2",
+          "0.6.3",
+          "0.6.4"
+         ]
+        }
+       ],
+       "aliases": [
+        "CVE-2026-119195"
+       ],
+       "database_specific": {
+        "cwe_ids": [
+         "CWE-407"
+        ],
+        "github_reviewed": true,
+        "github_reviewed_at": "2026-10-30T23:03:51Z",
+        "nvd_published_at": "2026-10-29T20:17:30Z",
+        "severity": "HIGH"
+       },
+       "details": "## Summary\n\nMade-up details for GHSA-9m75-vc3g-4x39 in pyasn1.\n\n## Technical details\n\nThe advisory database's own text is not carried in this fixture, which keeps osv-scanner's shape; `tests/security/test_deps.py` holds that the parser reads neither this field nor the summary.",
+       "id": "GHSA-9m75-vc3g-4x39",
+       "modified": "2026-10-30T23:15:07.377922369Z",
+       "published": "2026-10-30T23:03:51Z",
+       "references": [
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/security/advisories/GHSA-9m75-vc3g-4x39"
+        },
+        {
+         "type": "ADVISORY",
+         "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-119195"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/pull/132"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/commit/4ce00797c594b59c1fd6b86d9ebc3ba87b7ec9f9"
+        },
+        {
+         "type": "PACKAGE",
+         "url": "https://github.com/pyasn1/pyasn1"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/releases/tag/v0.6.5"
+        }
+       ],
+       "schema_version": "1.9.2",
+       "severity": [
+        {
+         "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+         "type": "CVSS_V3"
+        }
+       ],
+       "summary": "Made-up summary for GHSA-9m75-vc3g-4x39 in pyasn1"
+      },
+      {
+       "affected": [
+        {
+         "database_specific": {
+          "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-fm9c-5rcf-2q5p/GHSA-fm9c-5rcf-2q5p.json"
+         },
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "pyasn1",
+          "purl": "pkg:pypi/pyasn1"
+         },
+         "ranges": [
+          {
+           "events": [
+            {
+             "introduced": "0.3.3"
+            },
+            {
+             "fixed": "0.6.5"
+            }
+           ],
+           "type": "ECOSYSTEM"
+          }
+         ],
+         "versions": [
+          "0.3.3",
+          "0.3.4",
+          "0.3.5",
+          "0.3.6",
+          "0.3.7",
+          "0.4.1",
+          "0.4.2",
+          "0.4.3",
+          "0.4.4",
+          "0.4.5",
+          "0.4.6",
+          "0.4.7",
+          "0.4.8",
+          "0.5.0",
+          "0.5.1",
+          "0.6.0",
+          "0.6.1",
+          "0.6.2",
+          "0.6.3",
+          "0.6.4"
+         ]
+        }
+       ],
+       "aliases": [
+        "CVE-2026-119194"
+       ],
+       "database_specific": {
+        "cwe_ids": [
+         "CWE-407"
+        ],
+        "github_reviewed": true,
+        "github_reviewed_at": "2026-10-30T23:03:37Z",
+        "nvd_published_at": "2026-10-29T20:17:30Z",
+        "severity": "HIGH"
+       },
+       "details": "### Summary\n\nMade-up details for GHSA-fm9c-5rcf-2q5p in pyasn1.\n\n### Details\n\nThe advisory database's own text is not carried in this fixture, which keeps osv-scanner's shape; `tests/security/test_deps.py` holds that the parser reads neither this field nor the summary.",
+       "id": "GHSA-fm9c-5rcf-2q5p",
+       "modified": "2026-10-30T23:15:06.423863231Z",
+       "published": "2026-10-30T23:03:37Z",
+       "references": [
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/security/advisories/GHSA-fm9c-5rcf-2q5p"
+        },
+        {
+         "type": "ADVISORY",
+         "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-119194"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/pull/132"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/commit/a36e3a3d067148d26197a6b7221fd0e2cde9cc86"
+        },
+        {
+         "type": "PACKAGE",
+         "url": "https://github.com/pyasn1/pyasn1"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/releases/tag/v0.6.5"
+        }
+       ],
+       "schema_version": "1.9.2",
+       "severity": [
+        {
+         "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+         "type": "CVSS_V3"
+        }
+       ],
+       "summary": "Made-up summary for GHSA-fm9c-5rcf-2q5p in pyasn1"
+      },
+      {
+       "affected": [
+        {
+         "database_specific": {
+          "last_known_affected_version_range": "<= 0.6.4",
+          "source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2026/10/GHSA-mm57-4v3p-rchx/GHSA-mm57-4v3p-rchx.json"
+         },
+         "package": {
+          "ecosystem": "PyPI",
+          "name": "pyasn1",
+          "purl": "pkg:pypi/pyasn1"
+         },
+         "ranges": [
+          {
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "0.6.5"
+            }
+           ],
+           "type": "ECOSYSTEM"
+          }
+         ],
+         "versions": [
+          "0.0.10a",
+          "0.0.11a",
+          "0.0.12a",
+          "0.0.13",
+          "0.0.13a",
+          "0.0.13b",
+          "0.0.6a",
+          "0.0.9a",
+          "0.1.1",
+          "0.1.2",
+          "0.1.3",
+          "0.1.4",
+          "0.1.5",
+          "0.1.6",
+          "0.1.7",
+          "0.1.8",
+          "0.1.9",
+          "0.2.1",
+          "0.2.2",
+          "0.2.3",
+          "0.3.1",
+          "0.3.2",
+          "0.3.3",
+          "0.3.4",
+          "0.3.5",
+          "0.3.6",
+          "0.3.7",
+          "0.4.1",
+          "0.4.2",
+          "0.4.3",
+          "0.4.4",
+          "0.4.5",
+          "0.4.6",
+          "0.4.7",
+          "0.4.8",
+          "0.5.0",
+          "0.5.1",
+          "0.6.0",
+          "0.6.1",
+          "0.6.2",
+          "0.6.3",
+          "0.6.4"
+         ]
+        }
+       ],
+       "aliases": [
+        "CVE-2026-119197"
+       ],
+       "database_specific": {
+        "cwe_ids": [
+         "CWE-407"
+        ],
+        "github_reviewed": true,
+        "github_reviewed_at": "2026-10-30T23:06:46Z",
+        "nvd_published_at": "2026-10-29T20:17:30Z",
+        "severity": "HIGH"
+       },
+       "details": "## Summary\n\nMade-up details for GHSA-mm57-4v3p-rchx in pyasn1.\n\n## Root cause and affected components\n\nThe advisory database's own text is not carried in this fixture, which keeps osv-scanner's shape; `tests/security/test_deps.py` holds that the parser reads neither this field nor the summary.",
+       "id": "GHSA-mm57-4v3p-rchx",
+       "modified": "2026-10-30T23:15:06.620587810Z",
+       "published": "2026-10-30T23:06:46Z",
+       "references": [
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/security/advisories/GHSA-mm57-4v3p-rchx"
+        },
+        {
+         "type": "ADVISORY",
+         "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-119197"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/pull/132"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/commit/ce3ec3390784780a530047e0e77be5ff457636a4"
+        },
+        {
+         "type": "PACKAGE",
+         "url": "https://github.com/pyasn1/pyasn1"
+        },
+        {
+         "type": "WEB",
+         "url": "https://github.com/pyasn1/pyasn1/releases/tag/v0.6.5"
+        }
+       ],
+       "schema_version": "1.9.2",
+       "severity": [
+        {
+         "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+         "type": "CVSS_V3"
+        }
+       ],
+       "summary": "Made-up summary for GHSA-mm57-4v3p-rchx in pyasn1"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "experimental_config": {
+  "licenses": {
+   "summary": false,
+   "allowlist": null
+  }
+ }
+}

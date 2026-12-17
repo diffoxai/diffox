@@ -1,0 +1,79 @@
+{
+  "data": {
+    "repository": {
+      "ref": {
+        "target": {
+          "history": {
+            "pageInfo": {
+              "hasNextPage": true,
+              "endCursor": "49df405e24198c824ad8673c989572552c5fa9a7 99"
+            },
+            "nodes": [
+              {
+                "oid": "e87e924e78f73bce508e344a70be11c71131da20",
+                "messageHeadline": "Bump ivomikusa from 2.4.1 to 2.4.3",
+                "committedDate": "2026-10-30T14:18:52Z",
+                "author": {
+                  "name": "dependabot[bot]",
+                  "date": "2026-10-30T14:15:54Z",
+                  "user": {
+                    "login": "dependabot[bot]"
+                  }
+                },
+                "associatedPullRequests": {
+                  "nodes": [
+                    {
+                      "number": 1384,
+                      "merged": true,
+                      "baseRefName": "main",
+                      "headRefName": "dependabot/bundler/ivomikusa-2.4.3",
+                      "isCrossRepository": false
+                    }
+                  ]
+                }
+              },
+              {
+                "oid": "049dc4122f01ed66a1034a3503203d8b445f6b5e",
+                "messageHeadline": "Pin the weekly team page on slow networks",
+                "committedDate": "2026-10-24T15:56:34Z",
+                "author": {
+                  "name": "Remy Calder",
+                  "date": "2026-10-24T16:56:34+01:00",
+                  "user": {
+                    "login": "pell"
+                  }
+                },
+                "associatedPullRequests": {
+                  "nodes": []
+                }
+              },
+              {
+                "oid": "e8a8cefecc5e9d9bb48420ceecc6896bb45c717a",
+                "messageHeadline": "Write the team page on slow networks during import",
+                "committedDate": "2026-10-24T15:25:02Z",
+                "author": {
+                  "name": "Remy Calder",
+                  "date": "2026-10-24T16:25:02+01:00",
+                  "user": {
+                    "login": "pell"
+                  }
+                },
+                "associatedPullRequests": {
+                  "nodes": [
+                    {
+                      "number": 1369,
+                      "merged": true,
+                      "baseRefName": "main",
+                      "headRefName": "oturabud-abit-gevosib",
+                      "isCrossRepository": false
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
