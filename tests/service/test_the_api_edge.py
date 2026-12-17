@@ -48,6 +48,7 @@ def test_meta_names_the_sign_in_the_languages_and_the_products():
 
     assert body == {
         "api_version": api_mod.API_VERSION,
+        "release": None,
         "sign_in": {"provider": "github", "app_slug": "diffox-ai",
                     "install_url": "https://github.com/apps/diffox-ai/installations/new"},
         "languages": list(language.AVAILABLE),

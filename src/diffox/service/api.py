@@ -35,7 +35,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from diffox.service import language, products
+from diffox.service import language, products, release
 from diffox.service.app_identity import install_url_for
 from diffox.service.ceiling import TooLarge
 from diffox.service.db import connect as default_connect
@@ -45,7 +45,7 @@ from diffox.service.settings import Settings
 PREFIX = "/api/v1"
 #: The contract's version within v1: its minor grows with each additive change, and a console compares it to the
 #: lowest it can work with before it calls anything else.
-API_VERSION = "1.0"
+API_VERSION = "1.1"
 PROBLEM = "application/problem+json"
 #: What a preflight may ask for: the methods and headers the whole v1 contract uses, so a later slice adds a route and
 #: not a CORS rule.
@@ -207,12 +207,15 @@ def products_served(settings: Settings) -> list[str]:
     return [products.NAMES[""]] + ([products.ULTRA] if settings.ultra_selectable else [])
 
 
-def meta(settings: Settings, mention: Callable[[], Optional[str]]) -> dict:
+def meta(settings: Settings, mention: Callable[[], Optional[str]], served: Optional[str] = None) -> dict:
     """`GET /meta`: what a console asks a server before anything else, signed in or not.
 
     `sign_in` IS `None` WHEN THIS SERVER CANNOT SIGN ANYONE IN (`sign_in_available`), and its `app_slug` and
     `install_url` are `None` while the App's handle is not known yet (`app._identity_that_can_be_learned_late`): an
     unknown handle and a server without a sign-in are two different answers.
+
+    `release` IS THE NAME THE DEPLOY GAVE THIS INSTALLATION (`release.packaged`, read once when the API is mounted), and
+    `None` where nobody named it: a checkout, a wheel built by hand, the public tree.
 
     `capabilities` NAMES WHAT THIS SERVER SERVES beyond what every server serves (this, the sign-in, the accounts and
     their repositories, settings and key), and is empty until a later slice serves something to flag: a console hides
@@ -226,6 +229,7 @@ def meta(settings: Settings, mention: Callable[[], Optional[str]]) -> dict:
         sign_in = {"provider": "github", "app_slug": slug if install else None, "install_url": install}
     return {
         "api_version": API_VERSION,
+        "release": served,
         "sign_in": sign_in,
         "languages": list(language.AVAILABLE),
         "products": products_served(settings),
@@ -261,9 +265,11 @@ def mount_api(app: FastAPI, settings: Settings, *,
     api.add_exception_handler(RequestValidationError, _on_invalid)
     api.add_exception_handler(Exception, _on_crash)
 
+    served = release.packaged()
+
     @api.get("/meta")
     def _meta():
-        return meta(settings, mention)
+        return meta(settings, mention, served)
 
     if sign_in_available(settings):
         opener = connect if connect is not None else (lambda: default_connect(settings))

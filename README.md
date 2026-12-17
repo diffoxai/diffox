@@ -181,4 +181,5 @@ The name "diffox" and the fox logo are not licensed under Apache-2.0.
 
 ## Security
 
-Please report security problems privately to hello@diffox.ai; see [SECURITY.md](SECURITY.md).
+Please report security problems privately, with the Security tab's "Report a vulnerability" or to
+hello@diffox.ai; see [SECURITY.md](SECURITY.md).
