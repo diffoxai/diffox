@@ -38,11 +38,13 @@ _NO_STORE = {"Cache-Control": "no-store"}
 
 def _accounts(conn: Any, family_id: int) -> tuple[dt.datetime, list[api_store.Account]]:
     """The sign-in's accounts in the console's order, and when GitHub was asked for them; a sign-in whose accounts
-    were never asked is sent to refresh, which asks."""
+    were never asked, or are to be asked again since the person gained one (`api_store.ask_accounts_again`), is sent to
+    refresh, which asks."""
     kept = api_store.accounts_of(conn, family_id)
     if kept is None:
         raise Problem(401, "token_expired", headers=_INVALID_TOKEN,
-                      detail="this sign-in's accounts were never read; refresh, and the refresh reads them")
+                      detail="this sign-in's accounts are not read, never yet or not since an account it gained; "
+                             "refresh, and the refresh reads them")
     read_at, accounts = kept
     by_id = {account.installation_id: account for account in accounts}
     ordered = console._sorted_accessible({iid: {"login": account.login} for iid, account in by_id.items()})

@@ -207,3 +207,24 @@ def test_every_spelling_of_the_trigger_the_old_pattern_read_is_still_read(tmp_pa
     # CONTROL: the event named after the list has closed, in a comment, is not a trigger.
     other = _tree(tmp_path / "other", {".github/workflows/a.yml": _agent_workflow("on: [push]\n# pull_request_target\n")})
     assert _checks(other) == []
+
+
+@pytest.mark.parametrize("trigger", ["on: pull_request_target\n", '"on": pull_request_target\n',
+                                     "'on': \"pull_request_target\"\n", "on: pull_request_target  # forks too\n"],
+                         ids=["plain", "quoted-key", "quoted-both", "trailing-comment"])
+def test_the_trigger_written_as_the_on_keys_own_value_is_read(tmp_path, trigger):
+    """`on: pull_request_target` on one line was the spelling none of the patterns read (the pre-publication security
+    review of 2026-12-14): the line starts with `on:`, and there is no list."""
+    root = _tree(tmp_path, {".github/workflows/a.yml": _agent_workflow(trigger)})
+    assert _checks(root) == ["W1_ai_on_pull_request_target"]
+
+
+@pytest.mark.parametrize("trigger", ["on: pull_request\n", "on: push\njobs:\n  x:\n    with:\n      on: pull_request_target\n",
+                                     "on: pull_request_target_review\n"],
+                         ids=["another-event", "an-input-called-on", "a-longer-name"])
+def test_what_only_looks_like_the_scalar_trigger_is_not_read_as_one(tmp_path, trigger):
+    """The other side of the test above: the same text that is not the trigger. Every case here holds an agent, so an
+    empty answer is the pattern's and not the agent filter's (the positive control is the test above, run on the same
+    `_agent_workflow`)."""
+    root = _tree(tmp_path, {".github/workflows/a.yml": _agent_workflow(trigger)})
+    assert _checks(root) == []

@@ -333,6 +333,7 @@ def mount(api: FastAPI, settings: Settings, *, connect: Callable[[], ContextMana
             if live and pair.rotated_at is not None:
                 _end(conn, pair.family, api_store.REFRESH_REUSED, at)
                 live = False
+            read_before = api_store.accounts_read_at(conn, pair.family.family_id) if live else None
         if not live:
             raise Problem(400, "invalid_grant")
         family = pair.family
@@ -341,6 +342,15 @@ def mount(api: FastAPI, settings: Settings, *, connect: Callable[[], ContextMana
             user_id, who = ask(family.token)
             if user_id == family.github_user_id:
                 accounts = api_roles.standing(family.token, who, github_request)
+                # AN ACCOUNT GAINED WHILE GITHUB WAS BEING ASKED (`api_store.ask_accounts_again`): the install's delivery
+                # cleared the read time after this read began, so the list may predate the account, and writing it would
+                # put the read time back over the mark. Asked once more, after the mark, the list holds it. The window
+                # left is the moment between this look and the write below, not a GitHub round trip.
+                if read_before is not None:
+                    with connect() as conn:
+                        asked_again = api_store.accounts_read_at(conn, family.family_id) is None
+                    if asked_again:
+                        accounts = api_roles.standing(family.token, who, github_request)
         except github.GitHubError as exc:
             if exc.status != 401:
                 raise Problem(503, "github_unavailable",

@@ -19,6 +19,9 @@ row.
 from __future__ import annotations
 
 import sys
+import threading
+import time
+from collections import deque
 from typing import Any, Callable, ContextManager, NamedTuple, Optional
 
 import psycopg
@@ -31,9 +34,74 @@ PROVIDER = records.OWN_KEY_PROVIDER
 
 #: How `keep` ends. Only `SAVED` stored anything. `FAILED` is a check that RAISED: by `own_key.confirm`'s contract a failure
 #: it could not name, so a defect on this side and not Anthropic's answer, kept apart from `UNREACHABLE`
-#: so no door tells a person to wait for Anthropic over it.
-SAVED, EMPTY, SHAPE, VAULT, UNREACHABLE, REFUSED, BUSY, GONE, FAILED = (
-    "saved", "empty", "shape", "vault", "unreachable", "refused", "busy", "gone", "failed")
+#: so no door tells a person to wait for Anthropic over it. `THROTTLED` is a key Anthropic was not asked about, because
+#: the account, or the person across their accounts, had used its checks for the hour (`Checks`).
+SAVED, EMPTY, SHAPE, VAULT, UNREACHABLE, REFUSED, BUSY, GONE, FAILED, THROTTLED = (
+    "saved", "empty", "shape", "vault", "unreachable", "refused", "busy", "gone", "failed", "throttled")
+
+#: How many keys may be checked by Anthropic in `CHECK_WINDOW_S` for one account, and for one person across every account
+#: they own, saved and refused alike (`Checks`).
+CHECKS_PER_WINDOW_MOST = 10
+CHECK_WINDOW_S = 60 * 60
+
+
+class Checks:
+    """How many keys were checked by Anthropic lately, for each account and for each person, so neither can have many more.
+
+    WHY THERE IS A BOUND AT ALL (the pre-publication security review of 2026-12-14): a save asks Anthropic whether the
+    pasted key works, from this server's address, and says what Anthropic answered. With no bound, anybody who installs
+    the App on an account of their own could test a list of stolen keys through it, and Anthropic would see those tries
+    coming from us. The bound is far above what a person pasting their own key needs, mistakes included.
+
+    TWO COUNTS, AND A CHECK NEEDS ROOM IN BOTH (`keep` passes both keys). The account's alone was the first version, and
+    the review of it was right that it bounds nothing for one person: an organisation is free to create, the App installs
+    on each, and every one came with its own checks. So the person who signed in is counted too, across every account
+    they own; the account's count still bounds an organisation whose owners are many sign-ins.
+
+    ONLY A KEY ANTHROPIC IS ASKED ABOUT COUNTS: an empty paste, a wrong shape and a server that cannot seal are answered
+    here and cost nothing, so `keep` takes a check just before the question. Saved and refused keys count alike, since a
+    check is what is being bounded, and a refused take counts in neither.
+
+    IN THIS PROCESS'S MEMORY, AND NOT A TABLE: a refused key leaves no row today, and a schema change for an abuse bound
+    would stop the workers at the deploy. One `Checks` per application (`api_settings.mount`), so a restart starts every
+    count afresh, and each worker process `serve`'s `--workers` starts keeps counts of its own, which multiplies the
+    bound by their number. A count is dropped once its newest time is older than the window, when `SWEEP_AFTER` counts
+    are held, so the memory follows the people who tried lately and not everybody who ever did."""
+
+    #: How many counts may be held before a take also drops every count whose times have all left the window.
+    SWEEP_AFTER = 4096
+
+    def __init__(self, most: int = CHECKS_PER_WINDOW_MOST, window_s: float = CHECK_WINDOW_S,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self.most, self.window_s, self._clock = most, window_s, clock
+        self._at: dict[tuple, deque] = {}
+        self._lock = threading.Lock()
+
+    def take(self, *keys: tuple) -> bool:
+        """Count one check against every key in `keys` and say True; or, when any of them has had `most` checks in the
+        window, say False and count nothing against any of them."""
+        now = self._clock()
+        with self._lock:
+            if len(self._at) >= self.SWEEP_AFTER:
+                for key in [key for key, times in self._at.items() if not times or now - times[-1] >= self.window_s]:
+                    del self._at[key]
+            counts = [self._at.setdefault(key, deque()) for key in keys]
+            for times in counts:
+                while times and now - times[0] >= self.window_s:
+                    times.popleft()
+            if any(len(times) >= self.most for times in counts):
+                return False
+            for times in counts:
+                times.append(now)
+            return True
+
+    def held(self) -> int:
+        """How many counts are kept: one per account and per person that had a check in the window, and those not yet
+        swept."""
+        with self._lock:
+            return len(self._at)
+
+
 #: How `forget` ends, beside `BUSY`. Only `REMOVED` deleted anything.
 REMOVED, ABSENT = "removed", "absent"
 
@@ -78,10 +146,12 @@ def _one_at_a_time(conn: Any, installation_id: int) -> None:
 
 
 def keep(connect: Callable[[], ContextManager[Any]], settings: Settings, installation_id: int, pasted: str, *,
-         confirm_key: Callable[[str], own_key.Answer], actor: dict, expect: Optional[str] = None) -> Kept:
+         confirm_key: Callable[[str], own_key.Answer], checks: Checks, actor: dict,
+         expect: Optional[str] = None) -> Kept:
     """Check, seal and store `pasted` for `installation_id`, release what waited for a key, and file it in the settings
     history (`key_saved`: the tail it replaced, if any, and the new one). `actor` is an `actions` row's actor columns,
-    the person's login and GitHub id among them, which are also stored as who pasted it.
+    the person's login and GitHub id among them, which are also stored as who pasted it. `checks` bounds how many keys
+    the account may have Anthropic check (`Checks`); it has no default, so a door that forgot it cannot run unbounded.
 
     RAISES `settings_writes.Moved` when `expect` is given and is not the stored key's `tag`; nothing is stored then."""
     if not pasted:
@@ -97,6 +167,11 @@ def keep(connect: Callable[[], ContextManager[Any]], settings: Settings, install
         print(f"diffox: installation {installation_id}'s Anthropic key was not saved — this front door cannot seal: "
               f"{exc}", file=sys.stderr)
         return Kept(VAULT)
+    if not checks.take(("installation", installation_id), ("person", actor["actor_github_id"])):
+        print(f"diffox: installation {installation_id}'s Anthropic key was not checked — {checks.most} keys were checked "
+              f"for this account, or by {actor['actor_login']} across their accounts, in the last "
+              f"{int(checks.window_s) // 60} minutes", file=sys.stderr)
+        return Kept(THROTTLED)
     try:
         answer = confirm_key(pasted)
     except Exception as exc:  # noqa: BLE001 — see below

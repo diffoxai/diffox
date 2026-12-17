@@ -31,6 +31,7 @@ docstring was the only place the cost was written down.
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import hmac
 import itertools
@@ -232,6 +233,8 @@ _COMMITTED_BY_THE_FILE = (
     ("installations", "installation_id"),
     # THE KEY AN ALLOWED ACCOUNT STORES (`_install`), committed with the installation the handler's commit takes along.
     ("provider_keys", "installation_id"),
+    # THE CONSOLE SIGN-INS AN INSTALL SENDS TO READ THEIR ACCOUNTS AGAIN (`_a_sign_in`), committed with the delivery.
+    ("api_sessions", "family_id"),
 )
 
 #: Rows the fixture below deleted, by table, over this module's run: the floor under its audit.
@@ -2429,6 +2432,60 @@ def test_the_WHOLE_onboarding_sequence_ends_in_a_queued_review(db):
     assert response.status_code == 202
     assert _delivery_row(db, delivery)["state"] == "pending", "the review was not queued"
     assert _reviews(db, 5003) == 1
+
+
+def _a_sign_in(db, github_user_id: int, *, ended: bool = False) -> int:
+    """A console sign-in of `github_user_id` whose accounts were read just now, as `api_store` keeps one; `ended` is one
+    the person signed out of."""
+    return db.execute(
+        "INSERT INTO api_sessions (github_user_id, login, token, origin, created_at, expires_at, accounts_read_at, "
+        "revoked_at, revoked_reason) VALUES (%s, %s, %s, 'https://console.example', now(), now() + interval '8 hours', "
+        "now(), %s, %s) RETURNING family_id",
+        (github_user_id, f"user{github_user_id}", None if ended else "gh-user-token",
+         dt.datetime.now(dt.timezone.utc) if ended else None, "signed_out" if ended else None)).fetchone()[0]
+
+
+def _accounts_read(db, family_id: int) -> bool:
+    return db.execute("SELECT accounts_read_at IS NOT NULL FROM api_sessions WHERE family_id = %s",
+                      (family_id,)).fetchone()[0]
+
+
+@pytest.mark.parametrize("action", webhook.INSTALLATION_GAINED)
+def test_an_account_gained_sends_the_installers_live_sign_ins_to_read_their_accounts_again(db, action):
+    """GITHUB SENDS THE INSTALLER STRAIGHT TO THE NEW ACCOUNT'S HOME, and the list their console sign-in keeps was read
+    before the account existed, so that home answered `404` until the next refresh, up to an access token's life later
+    (found live on 2026-12-17). The delivery that says the account was gained sends every live sign-in of the person
+    who did it (`sender`) to read its accounts again (`api_store.ask_accounts_again`)."""
+    sender = _installation(5101)["sender"]["id"]
+    if action != "created":
+        _post(_client(db), _installation(5101), event="installation")
+    mine, also_mine = _a_sign_in(db, sender), _a_sign_in(db, sender)
+    ended, theirs = _a_sign_in(db, sender, ended=True), _a_sign_in(db, sender + 1)
+    _post(_client(db), _installation(5101, action=action), event="installation")
+    assert not _accounts_read(db, mine) and not _accounts_read(db, also_mine)
+    assert _accounts_read(db, ended), "a sign-in that ended is left as it was"
+    assert _accounts_read(db, theirs), "control: somebody else's sign-in keeps its list"
+
+
+@pytest.mark.parametrize("event, action", [("installation", "deleted"), ("installation", "suspend"),
+                                           ("installation_repositories", "added"),
+                                           ("installation_repositories", "removed")])
+def test_a_delivery_that_gains_the_person_no_account_leaves_their_list_alone(db, event, action):
+    sender = _installation(5102)["sender"]["id"]
+    _post(_client(db), _installation(5102), event="installation")
+    mine = _a_sign_in(db, sender)
+    _post(_client(db), _installation(5102, action=action, event_repos=action == "added"), event=event)
+    assert _accounts_read(db, mine)
+
+
+def test_a_sender_that_is_not_a_github_id_marks_nobody(db):
+    """`type(...) is int`, the discipline every id this handler reads keeps: `true` is not user 1."""
+    payload = _installation(5103)
+    payload["sender"]["id"] = True
+    mine = _a_sign_in(db, 1)
+    _post(_client(db), payload, event="installation")
+    assert _accounts_read(db, mine)
+    assert _installation_row(db, 5103) is not None, "control: the delivery itself was recorded"
 
 
 def test_UNINSTALLING_keeps_the_row_and_marks_it(db):

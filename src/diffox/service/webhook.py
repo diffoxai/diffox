@@ -74,7 +74,7 @@ from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
 from diffox.service.publish import _own_words, asks_for_ultra, asks_to_resolve, parse_command
-from diffox.service import diary, diary_store, records, scan_store
+from diffox.service import api_store, diary, diary_store, records, scan_store
 from diffox.service.db import connect as default_connect
 from diffox.service.settings import Settings, scans
 from diffox.service.states import (  # noqa: F401  (re-export; see below)
@@ -167,6 +167,9 @@ INSTALLATION_EVENTS = ("installation", "installation_repositories")
 #: deliberately does NOT, so it takes the remember path and clears `uninstalled_at`
 #: exactly the way a reinstall does.
 INSTALLATION_ENDED = ("deleted", "suspend")
+#: The `installation` actions that can put an account in a person's console list: a new install, a permission accepted
+#: (an organization is read through its "Members" grant, `console.readable`), and a suspension lifted.
+INSTALLATION_GAINED = ("created", "new_permissions_accepted", "unsuspend")
 
 # --------------------------------------------------------------------------------
 # THE DELIVERY STATES USED TO BE WRITTEN DOWN HERE. They are defined in `states.py` now
@@ -998,6 +1001,11 @@ def _record_installation(
             sender_login=sender_login if isinstance(sender_login, str) and sender_login
             else None,
         )
+        # THE INSTALLER'S CONSOLE READS ITS ACCOUNTS AGAIN (`api_store.ask_accounts_again`): GitHub sends them from here to
+        # the new account's home, and the list their sign-in keeps was read before the account existed. Before `_settle`,
+        # which commits.
+        if action in INSTALLATION_GAINED and type(sender_id) is int:
+            api_store.ask_accounts_again(conn, sender_id)
         # THE DIARY'S START, for an installation that is ALLOWED now and nobody else: a
         # pending one records live rows but starts no backfill until it is admitted, and a
         # blocked one gets nothing (spec §5.4). `created` starts the whole account and
