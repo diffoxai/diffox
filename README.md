@@ -8,6 +8,11 @@ confirmed in code it read, and points at the line it is about.
 This repository holds the review engine, its command line, and the server that runs the engine
 as a GitHub App. The hosted App at https://diffox.ai runs this code.
 
+## Use it today
+
+Install the diffox GitHub App from [diffox.ai](https://diffox.ai), add your API key (currently
+Anthropic) in the console, and open a pull request.
+
 ## Requirements
 
 - Python 3.12 or newer
@@ -87,11 +92,11 @@ jobs:
   review:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
