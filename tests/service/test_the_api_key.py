@@ -265,7 +265,7 @@ def test_a_key_write_takes_turns_on_the_keys_own_lock(db, pair, another_connecti
 
     def _keep(installation_id: int) -> str:
         return key_writes.keep(_savepoint, settings, installation_id, _a_key(), confirm_key=_Anthropic(),
-                               actor=actor).outcome
+                               checks=key_writes.Checks(), actor=actor).outcome
     other = another_connection()
     other.execute("SELECT pg_advisory_xact_lock(%s, hashtext(%s))", (key_writes.KEY_LOCK, "21"))
     assert _keep(21) == key_writes.BUSY and key_writes.forget(_savepoint, 21, actor=actor) == key_writes.BUSY
@@ -274,6 +274,88 @@ def test_a_key_write_takes_turns_on_the_keys_own_lock(db, pair, another_connecti
     other.rollback()
     assert _keep(21) == key_writes.SAVED, "control: released, the same save goes through"
 
+
+
+# ---- how many keys an account may have checked ------------------------------------------------------------------------
+
+def test_a_key_past_the_hours_checks_is_not_sent_to_anthropic_for_the_account_or_the_person(db, pair, capsys):
+    """THE BOUND ON THE ONE QUESTION THIS SERVER ASKS ANTHROPIC FOR A STRANGER (`key_writes.Checks`): without it, anybody
+    who installs the App could test stolen keys through a save, from this server's address. Past the hour's checks a key
+    is answered `429 key_rate_limited` without Anthropic being asked, and so is the same person's key for ANOTHER account
+    they own (11): an organisation is free to create, so a bound per account alone bounds nothing for one person."""
+    anthropic = _Anthropic(own_key.REFUSED)
+    the, token = _keyed(db, pair, anthropic)
+    sent = [_a_key() for _ in range(key_writes.CHECKS_PER_WINDOW_MOST + 1)]
+    for key in sent[:-1]:
+        refused(the.keep_key(token, 21, {"key": key}), 422, "key_refused")
+    answer = the.keep_key(token, 21, {"key": sent[-1]})
+    refused(answer, 429, "key_rate_limited")
+    assert answer.headers.get("retry-after") == str(key_writes.CHECK_WINDOW_S)
+    refused(the.keep_key(token, 11, {"key": sent[-1]}), 429, "key_rate_limited")
+    assert anthropic.asked == sent[:-1], "no key past the bound reached Anthropic, for either account"
+    assert _keys(db, 21) == [] and _keys(db, 11) == [] and _actions(db, 21) == []
+    assert (f"installation 21's Anthropic key was not checked — {key_writes.CHECKS_PER_WINDOW_MOST} keys were checked "
+            f"for this account, or by {ME} across their accounts, in the last {key_writes.CHECK_WINDOW_S // 60} "
+            f"minutes") in capsys.readouterr().err
+
+
+def test_a_paste_answered_without_asking_anthropic_does_not_use_a_check(db, pair):
+    """Only a key Anthropic is asked about counts: empty pastes and wrong shapes, many more than the bound, leave every
+    check in place for the real key that follows."""
+    anthropic = _Anthropic()
+    the, token = _keyed(db, pair, anthropic)
+    for _ in range(key_writes.CHECKS_PER_WINDOW_MOST + 2):
+        refused(the.keep_key(token, 21, {"key": ""}), 400, "key_empty")
+        refused(the.keep_key(token, 21, {"key": "too-short"}), 400, "key_shape")
+    key = _a_key()
+    assert the.keep_key(token, 21, {"key": key}).status_code == 200
+    assert anthropic.asked == [key]
+
+
+def test_a_check_is_given_back_once_it_is_older_than_the_window():
+    """The window slides: each check leaves the count when it is `window_s` old, the first first."""
+    clock = [0.0]
+    checks = key_writes.Checks(most=2, window_s=100, clock=lambda: clock[0])
+    assert checks.take(("installation", 21))
+    clock[0] = 50.0
+    assert checks.take(("installation", 21))
+    assert not checks.take(("installation", 21)), "the third inside the window"
+    clock[0] = 99.9
+    assert not checks.take(("installation", 21)), "the first check is not yet a window old"
+    clock[0] = 100.0
+    assert checks.take(("installation", 21)), "the first check left the count"
+    assert not checks.take(("installation", 21)), "and only the first: the second is still inside the window"
+
+
+def test_a_check_needs_room_in_the_accounts_count_and_the_persons_and_a_refused_one_counts_in_neither():
+    """`keep` passes two keys: the account and the person. A full count on either refuses the check, and a refused
+    check is charged to neither, so one full count cannot eat into the other."""
+    clock = [0.0]
+    checks = key_writes.Checks(most=2, window_s=100, clock=lambda: clock[0])
+    acme, home, mert, mina = ("installation", 21), ("installation", 11), ("person", 7), ("person", 8)
+    assert checks.take(acme, mert) and checks.take(acme, mert)
+    assert not checks.take(home, mert), "the person's count is full: another account of theirs is refused"
+    assert not checks.take(acme, mina), "the account's count is full: another owner of it is refused"
+    assert checks.take(home, mina) and checks.take(home, mina), "neither refusal was charged to `home` or `mina`"
+    assert not checks.take(home, mina)
+
+
+def test_counts_that_left_the_window_are_dropped_once_many_are_held(monkeypatch):
+    """The memory follows who tried lately: past `SWEEP_AFTER` counts, a take drops every count whose newest check is a
+    window old, and keeps the ones still inside it."""
+    monkeypatch.setattr(key_writes.Checks, "SWEEP_AFTER", 3)
+    clock = [0.0]
+    checks = key_writes.Checks(most=2, window_s=100, clock=lambda: clock[0])
+    assert checks.take(("person", 1)) and checks.take(("person", 2))
+    clock[0] = 60.0
+    assert checks.take(("person", 3))
+    assert checks.held() == 3
+    clock[0] = 120.0
+    assert checks.take(("person", 4))
+    assert checks.held() == 2, "persons 1 and 2 left the window and were dropped; 3 is still inside it, 4 is new"
+    # PERSON 3'S COUNT WAS KEPT, NOT RESET: it holds its check from 60, so one more fits and the next does not.
+    assert checks.take(("person", 3))
+    assert not checks.take(("person", 3))
 
 # ---- If-Match -----------------------------------------------------------------------------------------------------------
 

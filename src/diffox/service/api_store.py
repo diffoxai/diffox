@@ -186,6 +186,31 @@ def keep_accounts(conn: Any, family_id: int, accounts: list[Account], *, at: dt.
     conn.execute("UPDATE api_sessions SET accounts_read_at = %s WHERE family_id = %s", (at, family_id))
 
 
+def ask_accounts_again(conn: Any, github_user_id: int) -> int:
+    """Mark every live sign-in of `github_user_id` as one whose accounts nobody has read, and answer how many were marked.
+    Each one's next request is then sent to refresh (`api_accounts._accounts`), and the refresh reads the accounts from
+    GitHub again (`api_auth._by_refresh`).
+
+    FOR AN ACCOUNT THE PERSON HAS JUST GAINED (`webhook._record_installation`). A sign-in keeps the list it read at the
+    sign-in or its last refresh, up to an access token's life ago, so an account installed after that was missing from
+    the console until the next refresh, and the address GitHub sends the installer to, that account's home, answered
+    `404`. The console answers a `401` with one refresh and the same request again, so the person lands where GitHub
+    sent them.
+
+    `NULL` IS THE COLUMN'S "NEVER ASKED", which every reader already answers with a refresh, so nothing new reads it. The
+    column's comment in the schema says "never asked" and is left as written: a change to the schema's text sends the
+    next release down the schema path."""
+    return conn.execute("UPDATE api_sessions SET accounts_read_at = NULL WHERE github_user_id = %s AND revoked_at IS NULL",
+                        (github_user_id,)).rowcount
+
+
+def accounts_read_at(conn: Any, family_id: int) -> Optional[dt.datetime]:
+    """When GitHub was last asked for `family_id`'s accounts, `None` when it never was or the person has gained one since
+    (`ask_accounts_again`). A refresh reads it before and after asking GitHub (`api_auth._by_refresh`)."""
+    row = conn.execute("SELECT accounts_read_at FROM api_sessions WHERE family_id = %s", (family_id,)).fetchone()
+    return None if row is None else row[0]
+
+
 def accounts_of(conn: Any, family_id: int) -> "tuple[dt.datetime, list[Account]] | None":
     """When GitHub was last asked for `family_id`'s accounts, and the accounts it answered; `None` when it never was,
     which is a different answer from an empty list (`schema.sql`, `accounts_read_at`)."""

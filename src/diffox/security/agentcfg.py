@@ -317,6 +317,12 @@ def _vscode_settings(path: str, text: str, found: list) -> None:
 #: 3,000 blank lines in a workflow that runs an agent took 8.0 s and 6,000 did not finish in 15. Whitespace that is not
 #: a newline matches the same files: a match that crossed newlines also matches from the last newline it crossed.
 _TRIGGER_LINE = re.compile(r"^[^\S\n]*(?:-[^\S\n]*)?pull_request_target", re.M)
+#: The event as the `on:` key's own value, `on: pull_request_target`, which neither the line above (the line starts with
+#: `on:`) nor the list below (there is no `[`) reads: the one spelling that was missed until 2026-12-17. At column 0,
+#: where a workflow's `on` stands, so a step input that happens to be called `on` is not read as the trigger; the key
+#: may be quoted, and YAML needs a space after its colon. Each run of blanks is bounded by a literal on both sides, so
+#: a long line costs one pass from its start.
+_TRIGGER_SCALAR = re.compile(r"^[\"']?on[\"']?[^\S\n]*:[^\S\n]+[\"']?pull_request_target\b", re.M)
 _FLOW_ON = re.compile(r"on:\s*\[")
 #: A step's condition, whose text may name a flag without setting it. `(?:-\s*)?` and not `-?\s*`: the two runs of
 #: whitespace on either side of an optional `-` split each blank line two ways, which is quadratic on a long one.
@@ -324,11 +330,12 @@ _CONDITION = re.compile(r"\s*(?:-\s*)?if\s*:")
 
 
 def _on_pull_request_target(text: str) -> bool:
-    r"""Does the workflow start on `pull_request_target`: on a line of its own, or inside an `on: [...]` list.
+    r"""Does the workflow start on `pull_request_target`: on a line of its own, as the `on:` key's value, or inside an
+    `on: [...]` list.
 
     The list is `on:\s*\[[^\]]*pull_request_target` read once: every `on: [` before the same `]` looks through the same
     end of the text, and the first of them looks through all of it, so the later ones are skipped."""
-    if _TRIGGER_LINE.search(text):
+    if _TRIGGER_LINE.search(text) or _TRIGGER_SCALAR.search(text):
         return True
     searched_to = -1
     for m in _FLOW_ON.finditer(text):

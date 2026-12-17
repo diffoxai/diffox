@@ -70,6 +70,11 @@ _KEY_REFUSED = {
     # A CHECK THAT RAISED IS OURS (`key_writes.FAILED`): the API's own 500, as its handler answers any other exception, with
     # no time to come back, since waiting fixes no defect. `keep` wrote the journal line, naming the class alone.
     key_writes.FAILED: (500, "internal_error", None, None),
+    # THE ACCOUNT'S CHECKS FOR THE HOUR ARE USED (`key_writes.Checks`): Anthropic was not asked, and the time to come back is
+    # the whole window, as `ask_rate_limited`'s is, since the first of the checks it counted is not said.
+    key_writes.THROTTLED: (429, "key_rate_limited",
+                           "many keys were checked for this account, or by this person, in the last hour",
+                           key_writes.CHECK_WINDOW_S),
 }
 
 
@@ -209,6 +214,8 @@ def mount(api: FastAPI, settings: Settings, *, connect: Callable[[], ContextMana
     (`api_accounts`).
     `app_token` is an installation's App token by its id (`appjwt.tokens_for`), which the repository check behind a save
     asks GitHub with; `confirm_key` the one question asked of Anthropic before a key is stored (`own_key.confirm`)."""
+    #: How many keys each account had Anthropic check lately: one count for this application's life (`key_writes.Checks`).
+    key_checks = key_writes.Checks()
 
     def _reader(raw: str, installation_id: int) -> tuple[api_store.Family, api_store.Account]:
         """The sign-in behind `raw` and its account `installation_id`, as kept with it; the refusals `account_of` and
@@ -485,7 +492,7 @@ def mount(api: FastAPI, settings: Settings, *, connect: Callable[[], ContextMana
         try:
             # THE ENDS ARE TRIMMED, as the card trims them: a key copied off a page often brings a space with it.
             kept = key_writes.keep(connect, settings, installation_id, pasted.strip(), confirm_key=confirm_key,
-                                   actor=console._customer(family), expect=expect)
+                                   checks=key_checks, actor=console._customer(family), expect=expect)
         except settings_writes.Moved:
             raise Problem(412, "precondition_failed") from None
         if kept.outcome != key_writes.SAVED:
