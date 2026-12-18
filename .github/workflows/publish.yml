@@ -1,0 +1,89 @@
+name: Publish
+
+# A release of this repository is a release on PyPI. Publishing the GitHub release `v0.N` runs this:
+# the package is built from that tag, installed into an empty environment and tried, and then it
+# waits for a maintainer's approval (the `pypi` environment) before PyPI takes it.
+#
+# NO TOKEN IS STORED ANYWHERE. PyPI trusts this workflow by its name, in this repository, under the
+# `pypi` environment (trusted publishing), and only the publish job may ask GitHub for the
+# short-lived identity it shows PyPI.
+#
+# PyPI takes a version once and never again, so nothing here is uploaded before the package has
+# been tried and a person has said yes. A failed run is run again from the Actions tab: the
+# release, and so the tag it builds from, stay as they are.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build and try the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      # The release and the package must name one version before anything is built.
+      - name: the release names the package's version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "v${version}" != "${TAG}" ]; then
+            echo "::error::the release is ${TAG} and pyproject.toml says ${version}; nothing is published"
+            exit 1
+          fi
+          echo "publishing ${version}"
+      - run: uv build --out-dir dist
+      # The wheel PyPI would serve, installed with nothing else around it, starts, reads a change from a
+      # git checkout, and parses the files it touched. No model is called and no key is needed.
+      - name: the built wheel installs and runs
+        run: |
+          uv venv /tmp/try --python 3.12
+          uv pip install --python /tmp/try/bin/python dist/*.whl
+          /tmp/try/bin/diffox --help
+          git init -q -b main /tmp/toy
+          cd /tmp/toy
+          git -c user.name=try -c user.email=try@example.com commit -q --allow-empty -m base
+          printf 'def total(items):\n    return sum(i.price for i in items)\n' > shop.py
+          printf 'from shop import total\n\nprint(total([]))\n' > main.py
+          git add .
+          git -c user.name=try -c user.email=try@example.com commit -q -m change
+          /tmp/try/bin/diffox prepare --base HEAD~1 --head HEAD > /tmp/prepared.json
+          /tmp/try/bin/diffox touch --root /tmp/toy --out /tmp/touch.json < /tmp/prepared.json
+          python3 -c 'import json; t = json.load(open("/tmp/touch.json")); assert t["indexed"] == 2, t; print(t)'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Waits for a maintainer's approval, and only a `v*` tag may use it (the environment's own rules).
+    environment:
+      name: pypi
+      url: https://pypi.org/project/diffox/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

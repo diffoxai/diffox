@@ -1,50 +1,83 @@
-# diffox
+<h1 align="center">diffox</h1>
 
-diffox is an AI reviewer for pull requests. A Claude model reads the pull request and the
-repository at its head commit through read-only tools (it can list, search and read files, and
-nothing else), then writes a few review comments. Each comment is about a problem the model
-confirmed in code it read, and points at the line it is about.
+<p align="center">
+  <b>A code review and security agent for pull requests.</b><br>
+  Open source and free. It runs on your own API key.
+</p>
 
-This repository holds the review engine, its command line, and the server that runs the engine
-as a GitHub App. The hosted App at https://diffox.ai runs this code.
+<p align="center">
+  <a href="https://pypi.org/project/diffox/"><img src="https://img.shields.io/pypi/v/diffox?color=035135&label=PyPI" alt="PyPI version"></a>
+  <a href="https://github.com/diffoxai/diffox/actions/workflows/ci.yml"><img src="https://github.com/diffoxai/diffox/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/diffoxai/diffox/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-035135" alt="Licence: Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-035135" alt="Python 3.12 or newer">
+</p>
 
-## Use it today
+<p align="center">
+  <a href="https://diffox.ai">Website</a> ·
+  <a href="https://diffox.ai/docs">Docs</a> ·
+  <a href="https://github.com/diffoxai/diffox#quick-start">Quick start</a> ·
+  <a href="https://github.com/diffoxai/diffox#review-pull-requests-in-github-actions">GitHub Actions</a> ·
+  <a href="https://diffox.ai/blog">Blog</a>
+</p>
 
-Install the diffox GitHub App from [diffox.ai](https://diffox.ai), add your API key (currently
-Anthropic) in the console, and open a pull request.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://github.com/diffoxai/diffox/raw/main/.github/assets/review-dark.png">
+    <img src="https://github.com/diffoxai/diffox/raw/main/.github/assets/review-light.png" width="560" alt="The diffox fox looking over a review on a pull request: one blocking finding in README.md, under the line it is about, with a suggested change">
+  </picture>
+</p>
 
-## Requirements
+---
 
-- Python 3.12 or newer
-- git
-- an API key (currently Anthropic), in the environment as `ANTHROPIC_API_KEY`
+diffox reads a pull request and the repository at its head commit, and writes a few review
+comments. A Claude model does the reading through read-only tools: it can list, search and read
+files, and nothing else. Each comment is about a problem the model confirmed in code it read, and
+sits under the line it is about.
 
-## Install
+## What a review looks like
 
-From a checkout of this repository, with [uv](https://docs.astral.sh/uv/):
+- **One summary.** The verdict first, then the findings by file, and what it actually read.
+- **Only what breaks something.** Critical findings and warnings. No style, naming or "consider
+  also" comments.
+- **Under the exact line.** Each finding is a comment on its own diff line: what is wrong, why,
+  and what to change.
+- **Your commit.** A suggestion GitHub applies with one click, committed as you.
+- **Learns from your team.** Through the App, a finding your team gave a 👎 is not written again in
+  that repository while its line is unchanged.
+- **Never a gate.** Its status is never red; your team merges when it decides.
+
+## Four ways to run it
+
+| | You need | It runs on |
+|---|---|---|
+| **The GitHub App** | the App from [diffox.ai](https://diffox.ai) and your API key, saved in its console | diffox.ai |
+| **The command line** | `uv tool install diffox` and `ANTHROPIC_API_KEY` | your machine |
+| **GitHub Actions** | [the workflow below](https://github.com/diffoxai/diffox#review-pull-requests-in-github-actions) and a repository secret | your CI runner |
+| **Your own server** | PostgreSQL and a GitHub App of your own | your server |
+
+The App is the quickest: install it, add your key (currently Anthropic) in the console, and open
+a pull request.
+
+## Quick start
+
+You need Python 3.12 or newer, git, and an API key (currently Anthropic).
 
 ```sh
-uv tool install .
-diffox --help
-```
+uv tool install diffox             # or: pip install diffox
+export ANTHROPIC_API_KEY=...       # or put it in a .env file in the working directory
 
-or with pip, in a virtual environment:
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-pip install .
-diffox --help
-```
-
-## Usage
-
-Run both commands inside the repository you want reviewed. `diffox prepare` reads the change
-between two refs from git and prints it as JSON; `diffox review` reviews it:
-
-```sh
+cd your-repository
 diffox prepare --base main --head HEAD | diffox review --arm look --format rdjson
 ```
+
+`diffox prepare` reads the change between two refs from git and prints it as JSON;
+`diffox review` reviews it. To see what a review would be given without calling a model (no key
+needed), add `--dry-run` to `diffox review`.
+
+Each release of this repository is published to PyPI under the same number. To run the code as it
+is in a checkout instead, install from the checkout: `uv tool install .` or `pip install .`.
+
+## Usage
 
 `--arm` picks the edition:
 
@@ -58,21 +91,12 @@ diffox prepare --base main --head HEAD | diffox review --arm look --format rdjso
   posting inline comments
 - `sarif`: SARIF 2.1.0, for GitHub code scanning and other dashboards
 
-To see what a review would be given without calling a model (no key needed):
-
-```sh
-diffox prepare --base main --head HEAD | diffox review --arm look --dry-run
-```
-
 `diffox review --help` lists the other options, among them `--fail-level`, which makes the
 command exit non-zero when a comment reaches a given severity.
 
-diffox reads `ANTHROPIC_API_KEY` from the environment, or from a `.env` file in the working
-directory when the environment has none. The first review of a file in a given language
-downloads that language's tree-sitter grammar into your user cache.
-
 If the repository has an `AGENTS.md` or `CLAUDE.md`, or a `REVIEW.md` at its root, the reviewer
-reads the rules in it.
+reads the rules in it. The first review of a file in a given language downloads that language's
+tree-sitter grammar into your user cache.
 
 ## Review pull requests in GitHub Actions
 
@@ -107,7 +131,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          uv tool install "git+https://github.com/diffoxai/diffox"
+          uv tool install diffox
           diffox prepare --base "$BASE_SHA" --head "$HEAD_SHA" \
             | diffox review --arm look --format rdjson \
             | reviewdog -f=rdjson -reporter=github-pr-review -filter-mode=added
@@ -119,11 +143,16 @@ code nobody has reviewed yet.
 
 ## The server
 
+<details>
+<summary>The server behind the hosted App, and how it runs</summary>
+
+<br>
+
 `src/diffox/service` is the server behind the hosted App. It takes the App's webhooks, queues each
 pull request, reviews it with the engine and posts the review on the pull request. It also serves
 the HTTP API (`/api/v1`) that the console at diffox.ai reads.
 
-It installs with the `service` extra (`pip install ".[service]"`) and needs PostgreSQL and a
+It installs with the `service` extra (`pip install "diffox[service]"`) and needs PostgreSQL and a
 GitHub App of your own. It will not start without `DATABASE_URL`, `GITHUB_WEBHOOK_SECRET` and
 `GITHUB_APP_ID`. The worker also checks for the App's private key (`GITHUB_APP_PRIVATE_KEY_PATH`)
 and an Anthropic key of the server's own (`ANTHROPIC_API_KEY`) before it starts.
@@ -157,7 +186,14 @@ list of `owner/repo` names or `*` alone for every repository: `DIFFOX_ONE_BLOCK_
 A guide to running your own instance (the App's permissions and events, the services and timers,
 backups) is not published yet.
 
+</details>
+
 ## Development
+
+<details>
+<summary>Run the tests and the linter</summary>
+
+<br>
 
 ```sh
 uv sync --locked --extra dev --extra service
@@ -169,6 +205,8 @@ The tests need no API key and never call a model. The server's database tests ne
 they can create databases in, named by `DATABASE_URL_TEST` (CI uses `postgresql:///postgres`, the
 runner's own); without it they skip and say so.
 
+</details>
+
 ## Status
 
 Early. The engine, its command line and the server are here. The diffox.ai website and its
@@ -176,10 +214,10 @@ console are not, and neither is the guide to running your own server.
 
 ## Licence
 
-Apache License 2.0; see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).
+Apache License 2.0; see [LICENSE](https://github.com/diffoxai/diffox/blob/main/LICENSE). Third-party notices are in [NOTICE](https://github.com/diffoxai/diffox/blob/main/NOTICE).
 The name "diffox" and the fox logo are not licensed under Apache-2.0.
 
 ## Security
 
 Please report security problems privately, with the Security tab's "Report a vulnerability" or to
-hello@diffox.ai; see [SECURITY.md](SECURITY.md).
+hello@diffox.ai; see [SECURITY.md](https://github.com/diffoxai/diffox/blob/main/SECURITY.md).

@@ -284,7 +284,7 @@ wheels = [
 
 [[package]]
 name = "diffox"
-version = "0.207"
+version = "0.208"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
