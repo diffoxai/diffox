@@ -1188,32 +1188,13 @@ class OpenRouterClient:
         #
         # The first version of this change re-priced the row to the ceiling, which is
         # maintenance for a thing nobody uses.
-        # ADDED 2026-09-02, BEFORE the model's first priced call. A model with no row
-        # here falls to `_UNKNOWN_MODEL_PRICE` and warns to stderr on a run that has
-        # already spent the money, and the direction of that error is the one
-        # `gemini.py`'s table calls the worse one: an arm that reads expensive gets
-        # killed and never re-measured. The row is the precondition for probing it.
         #
-        # TWO READINGS, SAME DAY, as the price audit asks — and they agree:
-        #   * `/api/v1/models` model level: prompt 0.100, completion 0.200,
-        #     `input_cache_read` 0.002 per 1M.
-        #   * `/api/v1/models/{id}/endpoints`: `Meta/unknown`, the SAME three rates,
-        #     and `discount: 0`.
-        #
-        # THE SECOND READING IS WHY THIS ROW NEEDS NO "DO NOT COST A PIN FROM IT"
-        # WARNING, unlike the three rows above. This id has exactly ONE endpoint — the
-        # vendor's own — where the flash id spans 14x over thirty and the GLM id spans
-        # 2.1x over twenty-one. With one endpoint the model-level rate IS the billed
-        # rate and a `--finder-provider` pin cannot move it. That is a property of
-        # today's roster, not of the id: a second endpoint would restore the warning,
-        # which is why `price_audit.py` iterates the table instead of trusting this
-        # paragraph.
-        #
-        # `discount: 0` IS READ, NOT ASSUMED, because the luna rows were half of
-        # today's price for a year on an unread campaign flag. It says this is not a
-        # campaign rate TODAY; it cannot say the rate is permanent, and nothing here
-        # should try to.
-        "meta/muse-spark-1.3-contributor": (0.10, 0.20),
+        # 🔴 NO `meta/muse-spark-1.3-contributor` ROW, FOR THE GLM ROW'S REASON ABOVE. The
+        # gateway stopped serving that id on 2026-12-18 (`meta/muse-spark-1.3` remains, at
+        # another price), and the audit turned every pull request red over a row no bill is
+        # computed from. Nothing ships on it, and a missing entry already does the
+        # conservative thing: `dollars()` warns by name and bills `_UNKNOWN_MODEL_PRICE`.
+
         # The AI Studio / Vertex STANDARD rate through the gateway, read 2026-09-04. A
         # PROMOTIONAL rate: the same catalogue row carries `discount: 0.5`, and Google's
         # own page says "$0.75 through December 31, 2026. $1.50 starting January 1, 2027."
@@ -1322,18 +1303,10 @@ class OpenRouterClient:
         # cached part. (Its ROUTING rows stay, `_VENDOR_POLICY` and the `json_object`
         # set: they say how the id is reached if an experiment asks for it, and they
         # quote nobody's price.)
-        # 0.002 cache-read against a 0.100 prompt rate, both read 2026-09-02 from the
-        # endpoint listing quoted beside this model's sticker above. DERIVED THERE AND
-        # WRITTEN HERE AS THE QUOTIENT, 0.002/0.100 — a TENTH of the ratio the two rows
-        # above carry and a tenth of `CACHE_READ_RATE`.
         #
-        # THIS ROW BUYS ACCURACY IN THE DIRECTION THE DEFAULT GETS WRONG FOR A
-        # CANDIDATE. `CACHE_READ_RATE`'s 0.10 over-reports this model's cached tokens
-        # 5x, and over-reporting is the safe direction for a SHIPPED route — but cache
-        # is ~30% of this stack's input bill, so on the arm that is being compared it is
-        # the direction that makes a cheap model read expensive and never get a second
-        # draw. The comparison is the whole reason the id is here.
-        "meta/muse-spark-1.3-contributor": 0.02,
+        # 🔴 NO `meta/muse-spark-1.3-contributor` ROW, AS IN `PRICE_BY_MODEL` AND FOR ITS
+        # REASON: the gateway stopped serving the id on 2026-12-18.
+
         # `input_cache_read` 0.075 over `prompt` 0.75, same artifact as the price row.
         "google/gemini-3.7-flash": 0.10,
         # 0.075 over 0.75, from this model's own endpoint listing rather than copied
@@ -2437,21 +2410,28 @@ class OpenRouterClient:
                         file=sys.stderr,
                     )
                 price_in, price_out = self._UNKNOWN_MODEL_PRICE
-            elif model is not None and model != self.model:
-                # The row was sent to a different model than this client's sticker
-                # (`--verify-model`/`--mechanical-model` on the shared client) and
-                # the provider stayed quiet about the charge. `self.PRICE` is
-                # `deepseek-v4-flash-0731`'s rate; silently applying it here is
-                # exactly the failure this finding names — understating the number
-                # a model comparison exists to measure. Warn once and price high
-                # rather than guess low.
+            elif model is not None:
+                # The row names a model the table has no row for, and the provider
+                # stayed quiet about the charge. Either the row was sent to another
+                # model than this client's (`--verify-model`/`--mechanical-model` on
+                # the shared client), or the client itself was built on an id with no
+                # row: a hand-run `--finder-model`, or an id whose row went when the
+                # gateway stopped serving it. `self.PRICE` is the default model's
+                # sticker; silently applying it here understates the number a model
+                # comparison exists to measure. Warn once and price high rather than
+                # guess low.
+                #
+                # THE CLIENT'S OWN MODEL USED TO BE EXEMPT (`model != self.model`), on
+                # the old reasoning that a client's own model always had a row. A client
+                # built on an unpriced id then billed every quiet row at the default
+                # sticker with no warning at all.
                 if model not in self._warned_models:
                     self._warned_models.add(model)
                     print(
                         f"WARNING: dollars() has no price for {model!r} (client's "
-                        f"sticker is {self.model!r}); billing it at "
-                        f"{self._UNKNOWN_MODEL_PRICE} (top tier) instead of "
-                        f"silently applying {self.model!r}'s rate.",
+                        f"model is {self.model!r}); billing it at "
+                        f"{self._UNKNOWN_MODEL_PRICE} (top tier) rather than at the "
+                        "default model's sticker.",
                         file=sys.stderr,
                     )
                 price_in, price_out = self._UNKNOWN_MODEL_PRICE

@@ -1,4 +1,4 @@
-"""The release this installation is: `v0.207`, or `None` where nobody named it.
+"""The release this installation is, named `v<major>.<minor>`, or `None` where nobody named it.
 
 The deploy names a release BEFORE it builds the wheel, writes the name into the package as `release.txt` beside this
 module, and the job that tags the served commit afterwards is handed that same name and mints no other. So the name a

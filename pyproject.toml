@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "diffox"
-version = "0.207"
+version = "0.208"
 description = "diffox: an AI reviewer for pull requests"
 readme = "README.md"
 license = "Apache-2.0"
@@ -58,9 +58,12 @@ include = ["diffox*"]
 [tool.setuptools.package-data]
 # Read at run time: the pictures a review comment shows, the standard JavaScript globals the
 # suggestion gate checks names against, and the server's schema, styles, string tables and images.
+# And the release's name, which is not in this tree: a build that writes `service/release.txt`
+# before it builds the wheel has the server answer that name (`service/release.py`), and a build
+# that writes none answers no name.
 diffox = ["comment/img/*.svg", "fix/js_globals.txt", "service/schema.sql", "service/*.css",
           "service/strings/*.json", "service/icons/*.ico", "service/icons/*.png", "service/img/*.webp",
-          "service/img/*.svg"]
+          "service/img/*.svg", "service/release.txt"]
 
 [tool.ruff]
 line-length = 100

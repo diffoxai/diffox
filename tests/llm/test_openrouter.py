@@ -521,6 +521,26 @@ def test_the_fallback_still_uses_the_sticker_for_its_own_model() -> None:
     assert c.dollars() == pytest.approx(_IN)
 
 
+def test_a_client_built_on_an_unpriced_model_does_not_borrow_the_default_sticker(capsys) -> None:
+    """A client's own model is no promise of a row: a hand-run `--finder-model` can name an
+    id the table does not hold, and so can an id whose row went when the gateway stopped
+    serving it. Its rows carry `self.model`, so they used to skip the guard above and land
+    silently on `self.PRICE`, the default model's sticker. Both bounds derive from the
+    table, as in the guard's own test."""
+    unpriced = "meta/muse-spark-1.3-contributor"
+    assert unpriced not in _ORC.PRICE_BY_MODEL, "control: the id has no row"
+    c = _client(lambda body: _response(prompt=0, completion=1_000_000), model=unpriced)
+
+    c.complete_structured(system="s", user="u", schema=SCHEMA)
+
+    assert c.usage[0]["cost"] is None
+    assert c.usage[0]["model"] == unpriced
+    billed = c.dollars()
+    assert billed != pytest.approx(_OUT), "priced at the default sticker for a model with no row"
+    assert billed > _OUT, "the fallback for an unpriced model must over-report, not under"
+    assert unpriced in capsys.readouterr().err, "the unpriced row must be named, not billed in silence"
+
+
 def test_a_run_mixing_both_adds_them_once_each() -> None:
     """The row, not the run, decides which rule applies — a provider that starts or
     stops reporting mid-sweep must not double-count or drop a call."""
