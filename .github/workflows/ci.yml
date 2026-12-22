@@ -78,4 +78,42 @@ jobs:
         with:
           python-version: "3.12"
           enable-cache: false
-      - run: uvx ruff check src
+      - run: uvx ruff check src tools
+
+  # A release builds its package only after it is published, so a console that cannot be fetched or a wheel that
+  # does not serve it must be found here, on the pull request.
+  console:
+    name: the package carries the console
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - run: python3 tools/console_fetch.py
+      - run: uv build --out-dir dist
+      # Installed with the server's own dependencies and nothing else around it, the wheel answers `/console` with
+      # the page of the build it was made with.
+      - name: the installed server serves it
+        run: |
+          uv venv /tmp/server --python 3.12
+          uv pip install --python /tmp/server/bin/python "$(ls dist/*.whl)[service]"
+          cd /tmp
+          cat > /tmp/console_only.py <<'PY'
+          from fastapi import FastAPI
+
+          from diffox.service import console_files
+
+          app = FastAPI()
+          assert console_files.mount_console_files(app, console_files.packaged()), "the package carries no console"
+          PY
+          /tmp/server/bin/python -m uvicorn --app-dir /tmp console_only:app --port 8765 &
+          for _ in $(seq 1 30); do
+            if curl -fs -o /dev/null http://127.0.0.1:8765/console; then break; fi
+            sleep 1
+          done
+          python3 "$GITHUB_WORKSPACE/tools/console_fetch.py" --served http://127.0.0.1:8765

@@ -46,6 +46,14 @@ jobs:
             exit 1
           fi
           echo "publishing ${version}"
+      # What the package carries and this tree does not hold: the console, from the commit `deploy/console.pin`
+      # names, and the release's name, which the server answers and the console shows.
+      - name: the console and the release's name go into the package
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 tools/console_fetch.py
+          printf '%s\n' "${TAG}" > src/diffox/service/release.txt
       - run: uv build --out-dir dist
       # The wheel PyPI would serve, installed with nothing else around it, starts, reads a change from a
       # git checkout, and parses the files it touched. No model is called and no key is needed.
@@ -64,6 +72,14 @@ jobs:
           /tmp/try/bin/diffox prepare --base HEAD~1 --head HEAD > /tmp/prepared.json
           /tmp/try/bin/diffox touch --root /tmp/toy --out /tmp/touch.json < /tmp/prepared.json
           python3 -c 'import json; t = json.load(open("/tmp/touch.json")); assert t["indexed"] == 2, t; print(t)'
+      # A file missing from `package-data` is left out of the wheel without a word, so the installed copy is
+      # compared with what was put in.
+      - name: the installed package carries both
+        run: |
+          installed=$(/tmp/try/bin/python -I -c 'import diffox.service as s; print(s.__path__[0])')
+          for name in console_app.zip release.txt; do
+            cmp "src/diffox/service/${name}" "${installed}/${name}"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist

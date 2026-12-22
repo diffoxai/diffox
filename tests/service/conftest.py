@@ -91,6 +91,26 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(urllib.request, "urlopen", _refuse)
 
 
+@pytest.fixture(autouse=True, scope="package")
+def _the_checkout_carries_no_console(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """AN APPLICATION BUILT HERE CARRIES THE CONSOLE A TEST GAVE IT, OR NONE. `create_app` serves the archive that lies in the
+    package, and `tools/console_fetch.py` puts one there: the guide to running your own server has a person run it in their
+    checkout, and an address under `/console` that names no route then answers the console's page with a 200 where the same
+    test read a 404 the day before. The archive is looked for in an empty folder instead. A test that wants a build hands
+    `create_app` one, or points `console_files._archive_file` at its own after this. FOR THE PACKAGE AND NOT PER TEST: some
+    files build one application for all their tests, before any per-test fixture runs. Without the service extra there is no
+    module to patch, and the modules that need one skip on their own."""
+    try:
+        from diffox.service import console_files
+    except ImportError:
+        yield
+        return
+    nowhere = tmp_path_factory.mktemp("no-console-here")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(console_files, "_archive_file", lambda: nowhere / console_files.ARCHIVE)
+        yield
+
+
 #: THE ANTHROPIC KEY THIS SUITE'S ACCOUNTS STORE AND THEIR REVIEWS RUN ON (`test_handler.hold_a_key` and `own_key`): the shape
 #: of a customer's key and not one.
 SUITE_OWN_KEY = "sk-ant-" + "Hd8x" * 12

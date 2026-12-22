@@ -7,3 +7,7 @@ This product includes the Geist and Geist Mono typefaces, embedded as subsetted 
 src/diffox/service/faces.css.
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
 Licensed under the SIL Open Font License, Version 1.1 (see LICENSES/Geist-OFL-1.1.txt).
+
+The published package also carries a build of the diffox console (https://github.com/diffoxai/console),
+in src/diffox/service/console_app.zip. The console is licensed under the Apache License, Version 2.0,
+and the archive's licenses.txt holds the licence texts of the packages built into it.

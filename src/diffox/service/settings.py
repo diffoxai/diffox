@@ -50,6 +50,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import urllib.parse
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -418,7 +419,8 @@ class Settings:
     #: `DIFFOX_CONSOLE_ORIGINS`, comma-separated, each `https://host[:port]` (`http://` only for a loopback host, a
     #: console run on the developer's own machine). ONE SET FOR BOTH GATES: the browser's CORS answer and the sign-in's
     #: `redirect_uri` read this field and nothing else, so a console that may call the API is exactly a console a sign-in
-    #: may return to. The default is the one console diffox ships, which every server's API is called from.
+    #: may return to. UNSET, IT IS THIS SERVER'S OWN ADDRESS (`public_url`, `_console_origins`): the package carries the
+    #: console and serves it beside the API, so the console a server has without being told of one is its own.
     console_origins: tuple[str, ...] = ("https://diffox.ai",)
     #: The password for the control panel, or `None` when there is no panel.
     #:
@@ -1010,34 +1012,80 @@ def _operators(raw: Optional[str]) -> tuple[int, ...]:
 _ORIGIN = re.compile(r"(?:https://[a-z0-9.-]+|http://(?:localhost|127\.0\.0\.1|\[::1\]))(?::\d{1,5})?")
 
 
-def _console_origins(raw: Optional[str]) -> tuple[str, ...]:
-    """`DIFFOX_CONSOLE_ORIGINS` as origins, blanks dropped and deduplicated, or the shipped default when unset; a
+def _console_origins(raw: Optional[str], public_url: str = Settings.public_url) -> tuple[str, ...]:
+    """`DIFFOX_CONSOLE_ORIGINS` as origins, blanks dropped and deduplicated, or the origin of `public_url` when unset; a
     `ConfigurationError` naming the variable for an entry that is not an origin.
 
     REFUSED AT START, NOT SKIPPED. An entry with a path, a typo'd scheme or a trailing word would otherwise sit in the
     list matching nothing, and the console it was meant for would meet a CORS refusal with no line anywhere saying why.
     PLAIN HTTP ONLY ON A LOOPBACK HOST: a public origin over HTTP is a sign-in code sent in the clear. One trailing `/`
     is forgiven, because a browser's address bar shows one and the origin it sends does not.
+
+    UNSET, AND THE SERVER'S OWN ADDRESS IS NOT ONE EITHER (plain HTTP on a host that is not this machine): no origin at
+    all, and never the shipped address, which would be another server's console. Whether that is a mistake is not known
+    here: a server whose sign-in is not set up needs no origin, and one whose sign-in is refuses to start without one
+    (`console_origins_required`).
     """
-    if not raw:
-        return Settings.console_origins
     origins: list[str] = []
-    for part in raw.split(","):
-        origin = part.strip().lower().removesuffix("/")
-        if not origin:
+    for part in (raw or "").split(","):
+        written = part.strip().lower().removesuffix("/")
+        if not written:
             continue
-        if not _ORIGIN.fullmatch(origin):
+        origin = _as_a_browser_writes_it(written)
+        if origin is None:
             raise ConfigurationError(_which_spelling("CONSOLE_ORIGINS"),
                                      reason="not an https origin (scheme://host[:port])")
         origins.append(origin)
-    return tuple(dict.fromkeys(origins)) or Settings.console_origins
+    if origins:
+        return tuple(dict.fromkeys(origins))
+    own = _origin_of(public_url)
+    return () if own is None else (own,)
+
+
+def console_origins_required(settings: "Settings") -> tuple[str, ...]:
+    """The console origins of a server that signs people in, or a `ConfigurationError` naming the public address when
+    there are none. ASKED WHERE THE SIGN-IN IS MOUNTED (`api_auth.mount`), so a server that signs nobody in starts with
+    any address, and one that would refuse every sign-in it was set up for says so before the first person meets it."""
+    if not settings.console_origins:
+        raise ConfigurationError(_which_spelling("PUBLIC_URL"),
+                                 reason="not an https address, so no sign-in could return to this server's console")
+    return settings.console_origins
+
+
+def _as_a_browser_writes_it(origin: str) -> Optional[str]:
+    """`origin` (lowercase) as a browser writes it in `Origin`, or `None` when it is no origin a sign-in may return to
+    (`_ORIGIN`). THE PORT ITS SCHEME IMPLIES IS LEFT OUT, because a browser leaves it out: `https://host:443` kept as it
+    was typed would match no console, its own included."""
+    if not _ORIGIN.fullmatch(origin):
+        return None
+    return origin.removesuffix(":443" if origin.startswith("https:") else ":80")
+
+
+def _origin_of(url: str) -> Optional[str]:
+    """The origin of an address as a browser writes it, or `None` when it is not one a sign-in may return to. The
+    address may carry a path, the prefix a proxy serves this server under; an origin has none."""
+    try:
+        parts = urllib.parse.urlsplit(url.lower())
+    except ValueError:                    # a bracket that opens no IPv6 address
+        return None
+    return _as_a_browser_writes_it(f"{parts.scheme}://{parts.netloc}")
 
 
 def _public_url(raw: Optional[str]) -> str:
     """The configured public origin, or the shipped one; never with a trailing slash, so a
-    path appended to it is one slash and not two."""
-    value = (raw or Settings.public_url).strip().rstrip("/")
-    return value or Settings.public_url
+    path appended to it is one slash and not two.
+
+    UNSET, THE SHIPPED ADDRESS IS TAKEN AND THE JOURNAL SAYS SO, on every start (`_announced_signup`'s shape). It is the
+    right address on one server and another server's on every other, where the links in a review comment lead away and the
+    console's sign-in is refused, and nothing in the environment tells the two apart. NOT REFUSED for that reason: the
+    server the address belongs to starts without the setting."""
+    value = (raw or "").strip().rstrip("/")
+    if value:
+        return value
+    print(f"diffox: {_which_spelling('PUBLIC_URL')} is not set, so this server's address is taken to be "
+          f"{Settings.public_url}, for the links in review comments and for the console's sign-in; a server at any other "
+          "address has to set it", file=sys.stderr)
+    return Settings.public_url
 
 
 def load_database_url() -> str:
@@ -1090,6 +1138,7 @@ def load() -> Settings:
     client_id = _usable("GITHUB_CLIENT_ID")
     client_secret = _usable("GITHUB_CLIENT_SECRET")
     session_secret = naming.usable("SESSION_SECRET")
+    public_url = _public_url(naming.usable("PUBLIC_URL"))
 
     # NO PADDLE SINCE 2026-12-02 (cleanup 8c of the own-key program): no `DIFFOX_PADDLE_*` name is read, so a box that still
     # sets them, an unknown `PADDLE_ENV` included, starts as one that does not (`test_no_paddle_is_left.py`).
@@ -1149,9 +1198,9 @@ def load() -> Settings:
         session_secret=session_secret,
         key_vault_public_key_path=naming.usable("KEY_VAULT_PUBLIC_KEY_PATH"),
         key_vault_private_key_path=naming.usable("KEY_VAULT_PRIVATE_KEY_PATH"),
-        public_url=_public_url(naming.usable("PUBLIC_URL")),
+        public_url=public_url,
         operator_ids=_operators(naming.usable("OPERATORS")),
-        console_origins=_console_origins(naming.usable("CONSOLE_ORIGINS")),
+        console_origins=_console_origins(naming.usable("CONSOLE_ORIGINS"), public_url),
         arm_repos=arm_repos,
         one_block_repos=one_block_repos,
         comment_v2_repos=comment_v2_repos,
