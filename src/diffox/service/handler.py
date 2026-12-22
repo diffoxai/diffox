@@ -2483,12 +2483,21 @@ def _review_in(conn, delivery, target: ReviewTarget, *, token, settings,
         fetched = run(engine.fetch_head_command(target), cwd=str(clone),
                       env=engine.clone_env(token))
         if fetched.returncode != 0:
-            raise WorkerError(
-                f"could not fetch the head of {target.repo}#{target.pr} (git exited "
-                f"{fetched.returncode}); GitHub keeps it at refs/pull/{target.pr}/head, "
-                "so either the pull request is gone or the token cannot read this "
-                "repository"
-            )
+            # A PULL REQUEST OPENED SECONDS AGO MAY HAVE NO `refs/pull/{n}/head` YET, and its commit is there all the
+            # same (`engine.fetch_head_by_commit_command`). Raised here, it was a "not reviewed" on the pull request
+            # until the next handout, two minutes later.
+            by_commit = run(engine.fetch_head_by_commit_command(target), cwd=str(clone),
+                            env=engine.clone_env(token))
+            if by_commit.returncode != 0:
+                raise WorkerError(
+                    f"could not fetch the head of {target.repo}#{target.pr} (git exited "
+                    f"{fetched.returncode}, and {by_commit.returncode} for its commit); GitHub "
+                    f"keeps it at refs/pull/{target.pr}/head, so either the pull request is "
+                    "gone or the token cannot read this repository"
+                )
+            print(f"diffox: {target.repo}#{target.pr}: refs/pull/{target.pr}/head could not be fetched (git exited "
+                  f"{fetched.returncode}), so the head was fetched by its commit {target.head_sha[:12]}",
+                  file=sys.stderr)
     except subprocess.TimeoutExpired as exc:
         # 🔴 A CLONE THAT DID NOT FINISH IN `TIMEOUT_S` WILL NOT FINISH IN `TIMEOUT_S` ON
         # THE NEXT HANDOUT. Left uncaught, this reached `worker.run_once`, which returned
