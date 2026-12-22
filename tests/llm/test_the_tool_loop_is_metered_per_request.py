@@ -133,6 +133,55 @@ def test_a_reply_cut_at_max_tokens_is_no_verdict_even_with_a_tool_block_in_it():
     assert got.verdict is None and got.stop == "max_tokens"
 
 
+def test_a_reply_that_failed_its_schema_is_discarded_and_the_request_sent_once_more():
+    """The 5.6 models end such a reply as a billed 200; its tool block can be cut short, so nothing in it is run, read or
+    sent back, and the second request is the first one again."""
+    ran = []
+    failed = _reply(_use("read_file", {"path": "a"}, "t0"), _use("submit_verdict", {"verdict": "REFUTED"}, "t1"),
+                    stop="schema_enforcement_failed")
+    sdk = _ScriptedSDK([failed, _reply(_use("submit_verdict", {"verdict": "HOLDS"}, "t2"))])
+    llm, got = _run(sdk, run_tool=lambda name, args: ran.append(args) or "ok")
+
+    assert got.verdict == {"verdict": "HOLDS"} and got.stop == "tool_use"
+    assert ran == [] and got.calls == 0
+    assert sdk.requests[1]["messages"] == sdk.requests[0]["messages"]
+    assert len(llm.usage) == 2, "the discarded reply was billed, so it keeps its row"
+
+
+def test_a_second_reply_in_a_row_that_failed_its_schema_is_no_verdict():
+    failed = [_reply(_use("submit_verdict", {"verdict": "REFUTED"}, f"t{i}"), stop="schema_enforcement_failed")
+              for i in range(2)]
+    sdk = _ScriptedSDK(failed)
+    _, got = _run(sdk)
+    assert got.verdict is None and got.stop == "schema_enforcement_failed"
+    assert len(sdk.requests) == 2
+
+
+def test_two_failed_replies_on_two_turns_each_get_their_second_try():
+    """The second try is the REQUEST's and not the run's: a long review that meets the failure on two turns still ends
+    with its verdict."""
+    def failed(ident):
+        return _reply(_use("submit_verdict", {"verdict": "REFUTED"}, ident), stop="schema_enforcement_failed")
+
+    sdk = _ScriptedSDK([failed("f1"), _reply(_use("read_file", {"path": "a"}, "t1")),
+                        failed("f2"), _reply(_use("submit_verdict", {"verdict": "HOLDS"}, "t2"))])
+    _, got = _run(sdk)
+    assert got.verdict == {"verdict": "HOLDS"} and got.calls == 1
+    assert len(sdk.requests) == 4
+
+
+def test_a_structured_answer_that_failed_its_schema_is_refused_even_when_it_parses():
+    text = SimpleNamespace(type="text", text='{"half": 1}')
+
+    def ask(stop):
+        llm = LLMClient(Config(), client=_ScriptedSDK([_reply(text, stop=stop)]))
+        return llm.complete_structured(system="s", user="u", schema={"type": "object"}, model="claude-sonnet-5-6")
+
+    assert ask("end_turn") == {"half": 1}, "POSITIVE CONTROL: the same text is an answer when the schema held"
+    with pytest.raises(ValueError, match="schema_enforcement_failed"):
+        ask("schema_enforcement_failed")
+
+
 def test_a_tool_that_rejects_its_input_answers_the_model_and_the_loop_goes_on():
     def picky(name, args):
         raise ValueError("start must be an integer")

@@ -322,7 +322,9 @@ class Settings:
     #: Until then a raised call was followed by one through the gateway, pinned to Anthropic, and a
     #: gateway or a Gemini id could be named here; the fallback is gone, and `DIFFOX_READER_MODEL`
     #: moves the seat among Anthropic's priced models only (`_reader_model`, `llm/reader_seat.route`).
-    reader_model: str = "claude-sonnet-5-5"
+    #:
+    #: 🔵 SONNET 5.6 SINCE 2026-12-22, the successor at the same prices; the figures above are Sonnet 5.5's.
+    reader_model: str = "claude-sonnet-5-6"
     #: Which repositories review on a NAMED ARM (`diffox.arms.ARMS`) instead of the shipped
     #: seats: `DIFFOX_ARM_REPOS`, comma-separated `owner/repo=arm` pairs, none by default.
     #:

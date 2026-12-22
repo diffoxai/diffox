@@ -24,7 +24,7 @@ from diffox.harness.contract import (
     review_output_to_json,
 )
 from diffox.harness.report import FORMATS, gate_exit_code, render
-from diffox.llm.envfile import MissingKeyError, load_env, require_key
+from diffox.llm.envfile import ANTHROPIC_KEYS, MissingKeyError, load_env, require_key
 from diffox.llm.client import KEY_NO_CREDIT, KEY_REFUSED, key_refusal
 from diffox.llm.exec_client import DelegationError
 from diffox.models import ReviewOutput
@@ -413,7 +413,7 @@ def _anthropic_keys(rows: list) -> Optional[dict]:
     column set and no column for the key, while this report is stored whole
     (`reviews.usage`). A run with calls on both keys is a run that failed over; the refused
     attempt on the first key is counted too, because it is a row — what it cost is the row's."""
-    named = Counter(row["key_name"] for row in rows if "key_name" in row and row["key_name"])
+    named = Counter(row["key_name"] for row in rows if "key_name" in row and row["key_name"] in ANTHROPIC_KEYS)
     return dict(named) if named else None
 
 
@@ -508,21 +508,45 @@ def _dispatched_model_settings(config) -> tuple[str, ...]:
 _ANTHROPIC_PREFIX = "claude-"
 
 
+def _tool_loop_prefixes() -> tuple[str, ...]:
+    """THE PREFIXES WHOSE SEAT HOLDS A TOOL LOOP, which is what the look reads the repository through: Anthropic's
+    (`LLMClient.run_tools`) and OpenAI's own platform (`openai_platform.OpenAIClient.run_tools`). One answer for the seat
+    `build_client` registers and the refusal a dry run gives without building one (`_dry_run_refusal`)."""
+    from diffox.llm.openai_platform import OPENAI_PREFIX  # noqa: PLC0415 - lazily, like every client this module builds
+
+    return (_ANTHROPIC_PREFIX, OPENAI_PREFIX)
+
+
+def _unpriced_openai_refusal(config) -> Optional[str]:
+    """Why OpenAI's own platform client would refuse this configuration before the review starts, or `None`: a setting a
+    review sends calls to (`_dispatched_model_settings`) names a `gpt-` id the client has no price for. ONE ANSWER for the
+    seat `build_client` builds, the refusal it raises and the refusal a dry run gives, so the three search one set."""
+    from diffox.llm.openai_platform import OPENAI_PREFIX, PRICE_BY_MODEL, serves  # noqa: PLC0415 - lazily, as above
+
+    unpriced = [f"Config.{name}={getattr(config, name)!r}" for name in _dispatched_model_settings(config)
+                if (getattr(config, name, "") or "").startswith(OPENAI_PREFIX) and not serves(getattr(config, name))]
+    if not unpriced:
+        return None
+    return (f"{', '.join(unpriced)}: OpenAI's own platform client has no price for it; it serves "
+            f"{', '.join(sorted(PRICE_BY_MODEL))}")
+
+
 def _dry_run_refusal(config, agent_command: Optional[list[str]]) -> Optional[str]:
     """Why the look could not run this invocation, asked of the configuration alone, or `None`.
 
     A DRY RUN BUILDS NO CLIENT, so it cannot ask a seat the way the review does (`look.pipeline.refuse_unrunnable`,
     whose seat questions `llm=None` skips). Without this a dry run printed "what the look would send" for an invocation
     the review then refuses, exit 0 against exit 2. It asks what `build_client` would build instead: an agent command
-    builds an `ExecClient`, which holds no tool loop, and a finder outside `_ANTHROPIC_PREFIX` goes to a client that
+    builds an `ExecClient`, which holds no tool loop, and a finder outside `_tool_loop_prefixes()` goes to a client that
     holds none either."""
     if agent_command:
         return ("--agent-command delegates every call to an agent, which runs no tool loop, and the look reads the "
                 "repository through one (`LLMClient.run_tools`)")
-    if not (config.finder_model or "").startswith(_ANTHROPIC_PREFIX):
+    if not (config.finder_model or "").startswith(_tool_loop_prefixes()):
         return (f"Config.finder_model={config.finder_model!r}: no seat this command builds runs a tool loop for it, "
-                "and the look reads the repository through one (`LLMClient.run_tools`)")
-    return None
+                "and the look reads the repository through one (`run_tools`, on a "
+                f"{' or '.join(repr(p) for p in _tool_loop_prefixes())} model)")
+    return _unpriced_openai_refusal(config)
 
 
 def _dispatched_claude_setting(config) -> Optional[str]:
@@ -650,6 +674,21 @@ def build_client(config, agent_command: Optional[list[str]] = None):
     clients: dict[str, object] = {}
     if anthropic_client is not None:
         clients[_ANTHROPIC_PREFIX] = anthropic_client
+    # OPENAI'S OWN PLATFORM, ON A DISPATCHED SETTING ONLY, by the rule the Anthropic seat keeps (`_dispatched_claude_setting`):
+    # its constructor demands `OPENAI_API_KEY`, so a seat built for a setting no call reaches would refuse a review that would
+    # have run. THE SAME SETTINGS ARE THE ONES ASKED whether the client can price their model, before the review starts: a
+    # setting no call reaches is neither given a seat nor refused for one.
+    from diffox.llm.openai_platform import OPENAI_PREFIX
+
+    on_openai = [name for name in _dispatched_model_settings(config)
+                 if (getattr(config, name, "") or "").startswith(OPENAI_PREFIX)]
+    if on_openai:
+        from diffox.llm.openai_platform import OpenAIClient, UnservedModel
+
+        refusal = _unpriced_openai_refusal(config)
+        if refusal is not None:
+            raise UnservedModel(refusal)
+        clients[OPENAI_PREFIX] = OpenAIClient(config)
     if any(m.startswith("gemini-") for m in models):
         from diffox.llm.gemini import GeminiClient, gemini_model_in
 

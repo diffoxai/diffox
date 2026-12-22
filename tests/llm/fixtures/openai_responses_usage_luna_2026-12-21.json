@@ -1,0 +1,55 @@
+{
+ "model": "gpt-6-luna",
+ "service_tier": "default",
+ "note": "usage objects of three Responses API calls sent to gpt-6-luna on 2026-12-21, verbatim: the same ~7.6k-token instructions each time, a different question after them",
+ "usage": [
+  {
+   "input_tokens": 7632,
+   "input_tokens_details": {
+    "cache_write_tokens": 7629,
+    "cache_write_tokens_details": {
+     "ttl_12h_tokens": 0,
+     "ttl_30m_tokens": 7629
+    },
+    "cached_tokens": 0
+   },
+   "output_tokens": 5,
+   "output_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "total_tokens": 7637
+  },
+  {
+   "input_tokens": 7632,
+   "input_tokens_details": {
+    "cache_write_tokens": 16,
+    "cache_write_tokens_details": {
+     "ttl_12h_tokens": 0,
+     "ttl_30m_tokens": 16
+    },
+    "cached_tokens": 7613
+   },
+   "output_tokens": 5,
+   "output_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "total_tokens": 7637
+  },
+  {
+   "input_tokens": 7632,
+   "input_tokens_details": {
+    "cache_write_tokens": 16,
+    "cache_write_tokens_details": {
+     "ttl_12h_tokens": 0,
+     "ttl_30m_tokens": 16
+    },
+    "cached_tokens": 7613
+   },
+   "output_tokens": 5,
+   "output_tokens_details": {
+    "reasoning_tokens": 0
+   },
+   "total_tokens": 7637
+  }
+ ]
+}

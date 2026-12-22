@@ -3,7 +3,7 @@ through four read-only tools until it submits at most `MAX_COMMENTS` comments â€
 2026-10-31 measurements:
 
     diffox        Claude Haiku 5.5 at effort high   (arm `look`)
-    diffox ultra  Claude Sonnet 5.5 at effort xhigh  (arm `look-ultra`)
+    diffox ultra  Claude Sonnet 5.6 at effort xhigh  (arm `look-ultra`)
 
 WHAT WAS MEASURED IS WHAT RUNS: H16b's instructions with H26d's working method (`SYSTEM`, byte for byte â€” a test holds its
 hash), H26d's Claude-Code-like tools (`look.tree`), a soft budget of 40 calls warned from 32, H15b's leads

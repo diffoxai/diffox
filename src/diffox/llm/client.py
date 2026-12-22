@@ -33,6 +33,7 @@ _EFFORT_MODELS = frozenset({
     "claude-opus-5-5",
     "claude-sonnet-5",
     "claude-sonnet-5-5",
+    "claude-sonnet-5-6",
 })
 
 #: The SDK's own retry budget, for the statuses it retries (408, 409, 429 and every 5xx,
@@ -48,6 +49,11 @@ MAX_RETRIES = 6
 ANTHROPIC_PROVIDER = "anthropic"
 
 _PRIMARY, _BACKUP = ANTHROPIC_KEYS
+
+#: The stop reason of a billed 200 whose output never matched the schema it was held to (`strict`, `output_config.format`),
+#: which the 5.6 models answer with. Its content is to be discarded: a tool call in it can be cut short, and read as a
+#: decision it would be a review with comments missing and nothing said. Sending the same request again can succeed.
+SCHEMA_FAILED = "schema_enforcement_failed"
 
 #: The statuses that refuse the KEY'S ORGANIZATION whatever the request says: 401
 #: `authentication_error`, 402 `billing_error`, 403 `permission_error`, and 429
@@ -179,7 +185,12 @@ def key_refusal(exc: BaseException) -> Optional[str]:
 
 
 def _key_refusal_of(exc: BaseException) -> Optional[str]:
-    """`key_refusal` for one error, its chain not followed."""
+    """`key_refusal` for one error, its chain not followed. An error of ANOTHER VENDOR'S client says it itself, in
+    `diffox_key_refusal` (`openai_platform.OpenAIError`): that client decides by its vendor's statuses and codes, and this
+    reads the answer, so one predicate still names the refusal whichever vendor made it."""
+    said = getattr(exc, "diffox_key_refusal", None)
+    if said in KEY_REFUSALS:
+        return None if stream_opened(exc) else said
     if stream_opened(exc) or not refuses_organisation(exc):
         return None
     status = exc.status_code  # `refuses_organisation` answered for an `APIStatusError`, which carries one
@@ -316,6 +327,7 @@ class AnthropicRate(NamedTuple):
 #: read 1.5x high after a scheduled increase was cancelled. A dated snapshot id is priced by
 #: its base model's row.
 PRICE_BY_MODEL: dict[str, AnthropicRate] = {
+    "claude-sonnet-5-6": AnthropicRate(2.0, 2.5, 0.1, 10.0),  # read 2026-12-22, same page
     "claude-sonnet-5-5": AnthropicRate(2.0, 2.5, 0.1, 10.0),
     "claude-opus-5-5": AnthropicRate(4.0, 5.0, 0.2, 20.0),
     "claude-sonnet-5": AnthropicRate(2.0, 2.5, 0.2, 10.0),
@@ -388,7 +400,8 @@ class ToolRun(NamedTuple):
 
     `verdict` is the final tool's input, and `None` when the model never called it — a reply
     with no tool, a refusal, a reply cut at `max_tokens` (a tool block in a cut reply may carry
-    a truncated input, so it is never read as a decision), or the turn cap. `seen` is every
+    a truncated input, so it is never read as a decision), a second reply in a row that failed its
+    schema (`SCHEMA_FAILED`), or the turn cap. `seen` is every
     tool result handed back to the model, in order, `{tool, input, output}`; `calls` counts the
     tool requests, the refused ones over the budget included; `stop` is the last stop reason,
     or `"turn_limit"`.
@@ -747,6 +760,10 @@ class LLMClient:
         return self._parse_answer(self._create(kwargs), kwargs)
 
     def _parse_answer(self, response, kwargs: dict) -> dict:
+        if getattr(response, "stop_reason", None) == SCHEMA_FAILED:
+            # RAISED BEFORE THE TEXT IS READ: it can parse and still not be the schema's. A `ValueError`, which is what
+            # unparsable JSON raises below, so every caller already answers for it.
+            raise ValueError(f"the answer did not match its schema (stop_reason={SCHEMA_FAILED!r})")
         text = self._first_text(response)
         try:
             return json.loads(text)
@@ -780,7 +797,7 @@ class LLMClient:
     ) -> ToolRun:
         """A model that reads through `tools` until it calls `final_tool`; one metered row per request.
 
-        A MANUAL LOOP, `tool_choice` left at auto: forcing a tool is a 400 on the 5.5 models, so
+        A MANUAL LOOP, `tool_choice` left at auto: forcing a tool is a 400 on the 5.5 and 5.6 models, so
         the prompt asks for `final_tool` and the loop ends when it arrives. Every request goes
         through `_create`, so each is one ledger row under the caller's `call_stage`, priced like
         any other call. The assistant turn goes back EXACTLY as it came, thinking blocks
@@ -792,6 +809,10 @@ class LLMClient:
         `start="[100, 130]"` asks again rather than ending the loop. Over `max_tool_calls` the
         model is told to decide instead of the tool running, and the turns are capped at
         `max_tool_calls + 3`, so a model that never stops asking costs a bounded number of calls.
+
+        A REPLY THAT FAILED ITS SCHEMA (`SCHEMA_FAILED`) is discarded and the same request sent once more, inside the same
+        turn cap; a second one IN A ROW ends the loop with no verdict, and a reply that held gives the next request its
+        own second try. Nothing in such a reply is run or read.
 
         A TURN WITH NO TOOL CALL ends the loop with no verdict (`stop` is the model's own, `end_turn`) — unless `nudges`
         is left: then the model is asked, once per nudge, to call `final_tool` with what it has verified, and the loop
@@ -817,9 +838,16 @@ class LLMClient:
         messages = kwargs["messages"]
         seen: list = []
         calls = 0
+        resends = 1
         for _turn in range(max_tool_calls + 3):
             response = self._create(kwargs)
             stop = getattr(response, "stop_reason", None)
+            if stop == SCHEMA_FAILED:
+                if resends <= 0:
+                    return ToolRun(None, seen, calls, stop)
+                resends -= 1
+                continue
+            resends = 1
             content = list(getattr(response, "content", None) or [])
             messages.append({"role": "assistant", "content": content})
             if stop == "max_tokens":
