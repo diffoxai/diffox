@@ -276,6 +276,25 @@ def fetch_head_command(target: ReviewTarget) -> list[str]:
     ]
 
 
+def fetch_head_by_commit_command(target: ReviewTarget) -> list[str]:
+    """`git fetch` of the same head by its COMMIT, into the same ref: what is asked when `fetch_head_command` found no
+    `refs/pull/{n}/head`.
+
+    GITHUB WRITES THAT REF AFTER IT SENDS THE WEBHOOK, and not always before a worker asks. On 2026-12-22 14 of the 85
+    pull requests opened by early afternoon were asked about three to six seconds after they were opened and had none
+    ("couldn't find remote ref"); of the 794 opened in the eight days before, none was. The commit is there already:
+    GitHub serves a full object id whether or not a ref of the repository names it, a fork's included (tried the same
+    day on three commits of forks that no pull request named). So nothing is waited for.
+
+    SECOND AND NOT FIRST, because the ref is the pull request's CURRENT head and this is the one the webhook named: a
+    force-push in between leaves a commit GitHub still serves and nobody wants reviewed, and it is the ref that shows
+    it is gone (`has_commit_command`'s question, after the fetch)."""
+    return [
+        "git", "fetch", "--no-tags", "origin",
+        f"+{target.head_sha}:{pull_head_ref(target.pr)}",
+    ]
+
+
 def pull_head_ref(pr: int) -> str:
     """Where `fetch_head_command` keeps pull request `pr`'s head in the clone: a namespace the
     clone's own refspec never writes, so no branch of the reviewed repository can be there first
