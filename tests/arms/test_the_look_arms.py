@@ -13,7 +13,7 @@ from diffox.service import settings
 
 
 @pytest.mark.parametrize("arm, model, effort", [("look", "claude-haiku-5-5", "high"),
-                                                ("look-ultra", "claude-sonnet-5-5", "xhigh")])
+                                                ("look-ultra", "claude-sonnet-5-6", "xhigh")])
 def test_each_look_arm_reads_with_the_model_and_effort_chosen(arm, model, effort):
     """The arm is `Config()` with its model and effort and nothing else moved — the look being the one engine since
     `Config.pipeline` went on 2026-11-25, with the lens settings this checked each arm left off — and every arm in the

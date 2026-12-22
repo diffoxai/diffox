@@ -176,8 +176,9 @@ def test_the_gate_demands_the_anthropic_key_for_a_repository_on_a_sonnet_arm(mon
     with pytest.raises(handler.MissingProviderKey) as refused:
         _boot(monkeypatch, _settings(arm_repos=((OURS, ARM),)))
     assert "ANTHROPIC_API_KEY" in str(refused.value)
-    assert arms.apply_arm(Config(), ARM).finder_model in str(refused.value), str(refused.value)
-    assert "claude-sonnet-5-5" in str(refused.value), "the refusal names the seat that needs it"
+    finder = arms.apply_arm(Config(), ARM).finder_model
+    assert finder != Config().finder_model, "POSITIVE CONTROL: the arm's finder is a seat only the arm brings"
+    assert finder in str(refused.value), "the refusal names the seat that needs it"
 
 
 def test_without_an_arm_the_key_is_demanded_for_the_configurations_own_seats_alone(monkeypatch):

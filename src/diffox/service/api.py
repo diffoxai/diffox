@@ -26,6 +26,7 @@ from __future__ import annotations
 import datetime as dt
 import secrets
 import sys
+from collections.abc import Collection
 from http import HTTPStatus
 from typing import Any, Callable, ContextManager, Optional
 
@@ -35,7 +36,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from diffox.service import language, products, release
+from diffox.service import language, products, release, site_plugin
 from diffox.service.app_identity import install_url_for
 from diffox.service.ceiling import TooLarge
 from diffox.service.db import connect as default_connect
@@ -207,7 +208,8 @@ def products_served(settings: Settings) -> list[str]:
     return [products.NAMES[""]] + ([products.ULTRA] if settings.ultra_selectable else [])
 
 
-def meta(settings: Settings, mention: Callable[[], Optional[str]], served: Optional[str] = None) -> dict:
+def meta(settings: Settings, mention: Callable[[], Optional[str]], served: Optional[str] = None,
+         site_pages: Collection[str] = ()) -> dict:
     """`GET /meta`: what a console asks a server before anything else, signed in or not.
 
     `sign_in` IS `None` WHEN THIS SERVER CANNOT SIGN ANYONE IN (`sign_in_available`), and its `app_slug` and
@@ -216,6 +218,9 @@ def meta(settings: Settings, mention: Callable[[], Optional[str]], served: Optio
 
     `release` IS THE NAME THE DEPLOY GAVE THIS INSTALLATION (`release.packaged`, read once when the API is mounted), and
     `None` where nobody named it: a checkout, a wheel built by hand, the public tree.
+
+    `site_pages` ARE THE ADDRESSES OF THE SITE BESIDE THIS SERVER THAT A CONSOLE MAY LINK (`site_plugin.menu_pages`), each
+    in English, and an empty list on a server with no site: its help, privacy and terms would be dead links there.
 
     `capabilities` NAMES WHAT THIS SERVER SERVES beyond what every server serves (this, the sign-in, the accounts and
     their repositories, settings and key), and is empty until a later slice serves something to flag: a console hides
@@ -230,6 +235,7 @@ def meta(settings: Settings, mention: Callable[[], Optional[str]], served: Optio
     return {
         "api_version": API_VERSION,
         "release": served,
+        "site_pages": sorted(site_pages),
         "sign_in": sign_in,
         "languages": list(language.AVAILABLE),
         "products": products_served(settings),
@@ -269,7 +275,8 @@ def mount_api(app: FastAPI, settings: Settings, *,
 
     @api.get("/meta")
     def _meta():
-        return meta(settings, mention, served)
+        # ASKED PER CALL: the site is mounted after the API, where the server's own routes end (`site_plugin.install`)
+        return meta(settings, mention, served, site_plugin.menu_pages(app))
 
     if sign_in_available(settings):
         opener = connect if connect is not None else (lambda: default_connect(settings))

@@ -109,6 +109,8 @@ PROVIDER_KEYS = frozenset({
     # complaining about a credential the operator can see on disk — the least
     # debuggable shape a missing key has.
     "OPENROUTER_API_KEY",
+    # OpenAI's own platform (`llm/openai_platform.py`, a `gpt-` model id), `require_key`-ed when that client is built.
+    "OPENAI_API_KEY",
     # `TYPESAFE_API_KEY` stood here for the judgment seat until that seat was deleted on 2026-11-23: nothing
     # reads it now, so a `.env` that still names it sets nothing.
 })

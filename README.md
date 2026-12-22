@@ -82,7 +82,7 @@ is in a checkout instead, install from the checkout: `uv tool install .` or `pip
 `--arm` picks the edition:
 
 - `--arm look`: diffox, on Claude Haiku 5.5
-- `--arm look-ultra`: diffox ultra, on Claude Sonnet 5.5
+- `--arm look-ultra`: diffox ultra, on Claude Sonnet 5.6
 
 `--format` picks the output:
 

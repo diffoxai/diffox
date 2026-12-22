@@ -45,8 +45,9 @@ from diffox.look.tools import TOOLS as _LOOK_TOOLS
 from diffox.look.scan_finding import SEVERITIES, Finding  # noqa: F401 - re-exported, the record's own module
 from diffox.security.secrets import _ENV_FILE as ENV_FILE  # the security checks' one definition of an env file
 
-#: THE SEATS, by the product the repository reviews on (`pricing.PriceBook.mode` of its review book): the measured ones.
-SEATS: dict[str, tuple[str, str]] = {"normal": ("claude-haiku-5-5", "high"), "ultra": ("claude-sonnet-5-5", "xhigh")}
+#: THE SEATS, by the product the repository reviews on (`pricing.PriceBook.mode` of its review book): the measured ones,
+#: except that ultra's was measured on Sonnet 5.5 and moved to its successor, 5.6, on 2026-12-22.
+SEATS: dict[str, tuple[str, str]] = {"normal": ("claude-haiku-5-5", "high"), "ultra": ("claude-sonnet-5-6", "xhigh")}
 #: WHAT ONE SCAN MAY SPEND before it is stopped: the measurement's own hard stop for one scan (E2's, and the one part 3's
 #: runner set for Sonnet). The measured scans stayed far under it: at most $0.30 on Haiku over 50 scans, at most $0.90 on
 #: Sonnet over 20. A scan that reaches it fails, and the customer is not charged for it.

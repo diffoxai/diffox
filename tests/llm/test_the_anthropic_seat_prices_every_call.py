@@ -239,8 +239,8 @@ def test_the_sdk_is_built_with_the_retry_budget(monkeypatch) -> None:
     assert client_mod.MAX_RETRIES > anthropic.DEFAULT_MAX_RETRIES
 
 
-@pytest.mark.parametrize("model", ["claude-sonnet-5-5", "claude-opus-5-5"])
-def test_the_5_5_pair_is_sent_with_adaptive_thinking_and_its_effort(model) -> None:
+@pytest.mark.parametrize("model", ["claude-sonnet-5-6", "claude-sonnet-5-5", "claude-opus-5-5"])
+def test_the_5_5_pair_and_its_successor_are_sent_with_adaptive_thinking_and_its_effort(model) -> None:
     """An id missing from `_EFFORT_MODELS` is sent with neither, silently — so a medium
     arm and a high arm of the same model are one arm."""
     sdk = _SDK()
@@ -273,7 +273,7 @@ def test_every_claude_model_an_arm_names_is_priced_and_takes_the_effort_the_arm_
         named |= claude
         if {"effort", "verify_effort"} & set(overrides):
             tuned |= claude
-    assert "claude-sonnet-5-5" in tuned, "POSITIVE CONTROL: the Sonnet arm sets an effort"
+    assert "claude-sonnet-5-6" in tuned, "POSITIVE CONTROL: the Sonnet arm sets an effort"
     assert named <= set(PRICE_BY_MODEL), sorted(named - set(PRICE_BY_MODEL))
     assert tuned <= client_mod._EFFORT_MODELS, sorted(tuned - client_mod._EFFORT_MODELS)
 

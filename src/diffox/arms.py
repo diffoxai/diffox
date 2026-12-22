@@ -94,13 +94,15 @@ ARMS: dict[str, dict[str, Any]] = {}
 #: file's. EMPTY SINCE 2026-11-24, because those are `Config()`'s defaults now (the note on `ARMS` above).
 ARMS["look"] = {}
 
-#: DIFFOX ULTRA ON THE LOOK: Claude Sonnet 5.5 at effort xhigh — chosen over high (+7 points of serious catch on 35
+#: DIFFOX ULTRA ON THE LOOK: Claude Sonnet 5.6 at effort xhigh — the effort chosen over high (+7 points of serious catch on 35
 #: pull requests, +11 on 15, at about twice high's cost), an exception to the effort rule because catching most
-#: serious problems is what ultra is for. The cheap seats stay Haiku (`Config()`'s, since 2026-11-24, so the arm
+#: serious problems is what ultra is for. THOSE FIGURES ARE SONNET 5.5'S. The arm moved to Claude Sonnet 5.6 on
+#: 2026-12-22, its successor at the same prices, with the effort kept; the vendor says a level is not the same amount of
+#: thinking on both, and no measurement of the look on 5.6 stands behind the move. The cheap seats stay Haiku (`Config()`'s, since 2026-11-24, so the arm
 #: names only the two settings it changes). WHETHER DIFFOX ULTRA RUNS ON IT is the box's setting
 #: (`DIFFOX_ULTRA_ARM`, `Settings.ultra_arm`), not this file's.
 ARMS["look-ultra"] = {
-    "finder_model": "claude-sonnet-5-5",
+    "finder_model": "claude-sonnet-5-6",
     "effort": "xhigh",
 }
 
