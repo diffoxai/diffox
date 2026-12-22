@@ -49,7 +49,7 @@ from starlette.concurrency import run_in_threadpool
 from diffox.service import api_roles, api_store, console_files, github, login
 from diffox.service.api import PREFIX, Problem, request_id
 from diffox.service.panel import _base
-from diffox.service.settings import Settings
+from diffox.service.settings import Settings, console_origins_required
 
 #: How long an access token lives. It is also how stale the person's standing at GitHub can get (`api_roles`), because
 #: each refresh asks again.
@@ -203,7 +203,7 @@ def mount(api: FastAPI, settings: Settings, *, connect: Callable[[], ContextMana
     client_id: str = settings.github_client_id  # type: ignore[assignment]
     client_secret: str = settings.github_client_secret  # type: ignore[assignment]
     secret: str = settings.session_secret  # type: ignore[assignment]
-    origins = frozenset(settings.console_origins)
+    origins = frozenset(console_origins_required(settings))
     trade = exchange if exchange is not None else login.exchange
     ask = whoami if whoami is not None else login.whoami
 

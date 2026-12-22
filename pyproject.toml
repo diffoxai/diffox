@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "diffox"
-version = "0.209"
+version = "0.210"
 description = "diffox: an AI reviewer for pull requests"
 readme = "README.md"
 license = "Apache-2.0"
@@ -60,10 +60,12 @@ include = ["diffox*"]
 # suggestion gate checks names against, and the server's schema, styles, string tables and images.
 # And the release's name, which is not in this tree: a build that writes `service/release.txt`
 # before it builds the wheel has the server answer that name (`service/release.py`), and a build
-# that writes none answers no name.
+# that writes none answers no name. The console is not in this tree either: `tools/console_fetch.py`
+# writes the build `deploy/console.pin` names to `service/console_app.zip`, and a build that skips it
+# makes a server with no console.
 diffox = ["comment/img/*.svg", "fix/js_globals.txt", "service/schema.sql", "service/*.css",
           "service/strings/*.json", "service/icons/*.ico", "service/icons/*.png", "service/img/*.webp",
-          "service/img/*.svg", "service/release.txt"]
+          "service/img/*.svg", "service/release.txt", "service/console_app.zip"]
 
 [tool.ruff]
 line-length = 100

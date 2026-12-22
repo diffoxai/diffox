@@ -53,7 +53,7 @@ sits under the line it is about.
 | **The GitHub App** | the App from [diffox.ai](https://diffox.ai) and your API key, saved in its console | diffox.ai |
 | **The command line** | `uv tool install diffox` and `ANTHROPIC_API_KEY` | your machine |
 | **GitHub Actions** | [the workflow below](https://github.com/diffoxai/diffox#review-pull-requests-in-github-actions) and a repository secret | your CI runner |
-| **Your own server** | PostgreSQL and a GitHub App of your own | your server |
+| **Your own server** | [the server and its console](https://github.com/diffoxai/diffox#your-own-server), PostgreSQL and a GitHub App of your own | your server |
 
 The App is the quickest: install it, add your key (currently Anthropic) in the console, and open
 a pull request.
@@ -141,52 +141,20 @@ Pull requests from forks get no secrets, so this job has no key for them and rev
 Do not switch to `pull_request_target` to get around that: it would run with your secrets over
 code nobody has reviewed yet.
 
-## The server
+## Your own server
 
-<details>
-<summary>The server behind the hosted App, and how it runs</summary>
+`src/diffox/service` is the server behind the hosted App. It takes a GitHub App's webhooks, reviews
+each pull request and posts the review on it. The package also carries
+[the console](https://github.com/diffoxai/console), which the server serves at `/console`: where
+people sign in with GitHub, save their API key and read their reviews.
 
-<br>
+```sh
+uv pip install "diffox[service]"
+```
 
-`src/diffox/service` is the server behind the hosted App. It takes the App's webhooks, queues each
-pull request, reviews it with the engine and posts the review on the pull request. It also serves
-the HTTP API (`/api/v1`) that the console at diffox.ai reads.
-
-It installs with the `service` extra (`pip install "diffox[service]"`) and needs PostgreSQL and a
-GitHub App of your own. It will not start without `DATABASE_URL`, `GITHUB_WEBHOOK_SECRET` and
-`GITHUB_APP_ID`. The worker also checks for the App's private key (`GITHUB_APP_PRIVATE_KEY_PATH`)
-and an Anthropic key of the server's own (`ANTHROPIC_API_KEY`) before it starts.
-
-Each account's reviews run on that account's own Anthropic key, saved through the API; an account
-with no key waits until it saves one. The server keeps those keys sealed with an RSA key pair:
-`diffox-service` gets the public half (`DIFFOX_KEY_VAULT_PUBLIC_KEY_PATH`) and can only seal,
-`diffox-worker` gets the private half (`DIFFOX_KEY_VAULT_PRIVATE_KEY_PATH`) and opens them
-(`src/diffox/service/vault.py`).
-
-It runs as these commands:
-
-- `diffox-migrate` applies the database schema. Run it before the first start, and after an
-  upgrade that changes `schema.sql` with the workers stopped: it takes locks a running review
-  holds.
-- `diffox-service` serves the webhooks and the API on `127.0.0.1:8000`, for a TLS proxy in front
-  of it.
-- `diffox-worker --handler diffox.service.handler:review_delivery` takes the queued pull requests
-  and reviews them.
-- `diffox-reconcile`, hourly, asks GitHub to send again any webhook the server did not receive.
-- `diffox-thumbs`, hourly, reads the 👍 and 👎 reactions on review comments.
-- `diffox-osv-refresh`, daily, refreshes the vulnerability database the dependency check reads.
-- `diffox-installations` lists the App's installations and changes one's status.
-
-The dependency check runs the `osv-scanner` binary, which has to be installed on the server.
-Some features are off until a setting names the repositories they run for, as a comma-separated
-list of `owner/repo` names or `*` alone for every repository: `DIFFOX_ONE_BLOCK_REPOS`,
-`DIFFOX_COMMENT_V2_REPOS`, `DIFFOX_ASK_REPOS`, `DIFFOX_SCAN_REPOS` and `DIFFOX_CODE_SCAN_REPOS`.
-`src/diffox/service/settings.py` describes each setting.
-
-A guide to running your own instance (the App's permissions and events, the services and timers,
-backups) is not published yet.
-
-</details>
+It needs PostgreSQL and a GitHub App of your own.
+[Run diffox on your own server](https://github.com/diffoxai/diffox/blob/main/docs/self-hosting.md)
+goes through it from creating the App to signing in to the console.
 
 ## Development
 
@@ -198,7 +166,7 @@ backups) is not published yet.
 ```sh
 uv sync --locked --extra dev --extra service
 uv run pytest -q
-uvx ruff check src
+uvx ruff check src tools
 ```
 
 The tests need no API key and never call a model. The server's database tests need a PostgreSQL
@@ -209,8 +177,8 @@ runner's own); without it they skip and say so.
 
 ## Status
 
-Early. The engine, its command line and the server are here. The diffox.ai website and its
-console are not, and neither is the guide to running your own server.
+Early. The engine, its command line and the server are here, and the console is in
+[its own repository](https://github.com/diffoxai/console). The diffox.ai website is not published.
 
 ## Licence
 

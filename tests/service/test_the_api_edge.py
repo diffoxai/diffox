@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from diffox.service import api as api_mod
 from diffox.service import language
-from diffox.service.settings import ConfigurationError, Settings, _console_origins
+from diffox.service.settings import ConfigurationError, Settings, _console_origins, load
 
 CONSOLE = "https://diffox.ai"
 SIGN_IN = dict(github_client_id="Iv1.client", github_client_secret="cs", session_secret="s" * 32)
@@ -162,6 +162,75 @@ def test_the_site_s_own_pages_keep_their_own_answers():
     assert client.get("/missing").json() == {"detail": "Not Found"}, "FastAPI's own 404, untouched"
     assert "x-request-id" not in client.get("/page").headers
     assert client.get("/api/v1/meta").headers["x-request-id"], "control: the API's answers carry one"
+
+
+def test_a_server_that_names_no_console_takes_the_one_at_its_own_address(_min_env, monkeypatch):
+    """THE PACKAGE CARRIES THE CONSOLE AND SERVES IT BESIDE THE API, so `DIFFOX_PUBLIC_URL` alone is enough for a sign-in
+    to return to it. Read through `load()`, which is where the two settings meet."""
+    assert load().console_origins == (CONSOLE,), "neither set: the shipped address, which is its own console's"
+
+    monkeypatch.setenv("DIFFOX_PUBLIC_URL", "https://Reviews.example.com:8443/diffox/")
+    assert load().console_origins == ("https://reviews.example.com:8443",), "the origin, without the proxy's prefix"
+    monkeypatch.setenv("DIFFOX_CONSOLE_ORIGINS", " , ")
+    assert load().console_origins == ("https://reviews.example.com:8443",), "a list of nothing names none"
+    monkeypatch.setenv("DIFFOX_CONSOLE_ORIGINS", "http://localhost:5173")
+    assert load().console_origins == ("http://localhost:5173",), "a list that names one is the whole list"
+
+
+@pytest.mark.parametrize("written, sent", [
+    ("https://reviews.example.com:443", "https://reviews.example.com"), ("http://localhost:80", "http://localhost"),
+    ("http://[::1]:80", "http://[::1]"),
+    # controls: a port the scheme does not imply is part of the origin, one that ends in the same digits included
+    ("https://reviews.example.com:8443", "https://reviews.example.com:8443"),
+    ("https://reviews.example.com:80", "https://reviews.example.com:80"),
+    ("http://localhost:443", "http://localhost:443")])
+def test_an_origin_is_kept_without_the_port_a_browser_leaves_out(_min_env, monkeypatch, written, sent):
+    """A BROWSER SENDS `https://host` FOR `https://host:443`, and the comparison is a string's: the port kept as it was typed
+    would refuse every sign-in to a server that started without a word. Both settings an origin comes from."""
+    monkeypatch.setenv("DIFFOX_PUBLIC_URL", written + "/")
+    assert load().console_origins == (sent,)
+    monkeypatch.setenv("DIFFOX_PUBLIC_URL", "https://elsewhere.example.com")
+    monkeypatch.setenv("DIFFOX_CONSOLE_ORIGINS", written)
+    assert load().console_origins == (sent,)
+
+
+@pytest.mark.parametrize("unset", [None, "", " / "])
+def test_a_server_not_told_its_address_says_which_one_it_took_and_one_told_says_nothing(_min_env, monkeypatch, capsys, unset):
+    """THE SHIPPED ADDRESS IS ANOTHER SERVER'S ON EVERY SERVER BUT ONE, where nobody can sign in and the links in a comment
+    lead away, so taking it is said at the start, by the setting's name."""
+    def said() -> list[str]:
+        capsys.readouterr()
+        assert load().public_url == address
+        return [line for line in capsys.readouterr().err.splitlines() if "PUBLIC_URL" in line]
+
+    address = CONSOLE
+    if unset is not None:
+        monkeypatch.setenv("DIFFOX_PUBLIC_URL", unset)
+    line, = said()
+    assert line.startswith("diffox: DIFFOX_PUBLIC_URL is not set") and CONSOLE in line, line
+
+    address = "https://reviews.example.com"
+    monkeypatch.setenv("DIFFOX_PUBLIC_URL", address)
+    assert said() == []
+
+
+@pytest.mark.parametrize("address", ["http://reviews.example.com", "reviews.example.com", "https://[bad"])
+def test_a_sign_in_that_could_return_nowhere_stops_the_server_and_one_not_set_up_does_not(_min_env, monkeypatch, address):
+    """NO ORIGIN, AND NEVER THE SHIPPED ADDRESS, which is another server's console. A server set up to sign people in
+    refuses to start over it, naming the setting, instead of refusing every person who tries; one that signs nobody in
+    needs none and starts. The control is the same sign-in at an address it may return to."""
+    monkeypatch.setenv("DIFFOX_PUBLIC_URL", address)
+    assert load().console_origins == ()
+    api_mod.mount_api(FastAPI(), load(), connect=lambda: None)
+
+    for name in ("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "DIFFOX_SESSION_SECRET"):
+        monkeypatch.setenv(name, "set")
+    with pytest.raises(ConfigurationError, match="no sign-in could return to this server's console") as refused:
+        api_mod.mount_api(FastAPI(), load(), connect=lambda: None)
+    assert refused.value.names == ("DIFFOX_PUBLIC_URL",) and address not in str(refused.value)
+
+    monkeypatch.setenv("DIFFOX_PUBLIC_URL", "https://reviews.example.com")
+    api_mod.mount_api(FastAPI(), load(), connect=lambda: None)
 
 
 def test_the_console_origins_setting_takes_origins_and_refuses_anything_else(monkeypatch):

@@ -571,7 +571,9 @@ def test_no_override_says_NOTHING_about_the_cap(_min_env, capsys):
     # whoever adds it has to say here why it belongs on a quiet start.
     # ONE GATE SPEAKS ON EVERY START, the signup door (an empty journal must mean the announcement never ran). The key gate
     # spoke too while it was a switch (step 6 of the own-key program) and left with the switch in cleanup 8a.
-    assert all("signup is" in line for line in said), said
+    # AND THE ADDRESS WHILE IT IS NOT SET, as here: the shipped one is another server's everywhere but on one server
+    # (`_public_url`).
+    assert all("signup is" in line or "PUBLIC_URL is not set" in line for line in said), said
     assert not any("KEY_REQUIRED" in line for line in said), said
     assert not any("DAILY_REVIEW_CAP" in line for line in said), said
 

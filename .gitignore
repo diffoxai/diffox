@@ -13,6 +13,11 @@ venv/
 .coverage
 htmlcov/
 
+# What a build writes into the package before the wheel: the console and the release's name.
+/src/diffox/service/console_app.zip
+/src/diffox/service/console_app.zip.partial
+/src/diffox/service/release.txt
+
 # Credentials: diffox reads provider keys from a `.env` in the working directory.
 .env
 .env.*

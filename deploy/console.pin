@@ -1,0 +1,6 @@
+# The console this server ships: one commit of the `builds` branch of https://github.com/diffoxai/console, by its id.
+# `tools/console_fetch.py` fetches exactly that commit before the wheel is built, and the wheel carries it; the service
+# then serves it at /console. A release changes the console by changing this line, so the console changes through the
+# same pull request, checks and approval as everything else, and an older release ships the console it pinned.
+# A pin that names no commit stops the build.
+184714da8457191387c9b343660f13d766aec199
