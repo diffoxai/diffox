@@ -9,13 +9,17 @@ The command is run with real git; what the handler does with the two answers is 
 """
 from __future__ import annotations
 
+import http.client
 import json
 import subprocess
 
 import pytest
 
+from diffox.comment import i18n
 from diffox.service import engine
+from diffox.service.github import GitHubError
 from diffox.service.identity import ReviewTarget
+from diffox.service.pulls import HeadUnreadable
 from diffox.service.worker import WorkerError
 from tests.service import test_handler as _handler_tests
 from tests.service.test_handler import _USAGE, _review, _runner
@@ -104,3 +108,64 @@ def test_a_head_that_neither_brings_is_still_an_error_that_names_the_pull_reques
         _review(seeded, tmp_path, monkeypatch=monkeypatch, run_override=_fetches(tmp_path, asked, by_ref=128, by_commit=1),
                 posted=lambda *a, **k: posted.append(1) or 7)
     assert len(asked) == 3 and posted == []
+
+
+#: The head GitHub names in the tests below where the pull request was pushed to again.
+_NEWER = "c0ffee" + "0" * 34
+
+
+def _asked_before_the_engine(work, order: list, *, by_ref: int, answer):
+    """`run` and `moved` for `_review`, writing into one list what happened in which order."""
+    inner = _fetches(work, [], by_ref=by_ref, by_commit=0)
+
+    def run(argv, **kw):
+        if argv[1] == "review":
+            order.append("the engine")
+        return inner(argv, **kw)
+
+    def moved(target, **_):
+        order.append("is it still the head")
+        got = answer(order.count("is it still the head"))
+        if isinstance(got, Exception):
+            raise got
+        return got
+    return {"run_override": run, "moved_to": moved}
+
+
+def test_a_head_that_was_replaced_before_its_ref_was_written_is_not_reviewed(seeded, tmp_path, monkeypatch, capsys):
+    """GitHub serves the commit whether or not the pull request still names it, so the fetch cannot tell; the pull request
+    is asked before a model is paid, and the head that replaced it is handed on as after any head that moved."""
+    order, posted, said = [], [], []
+    assert _review(seeded, tmp_path, monkeypatch=monkeypatch, posted=lambda *a, **k: posted.append(1) or 7,
+                   status=lambda *a, **k: said.append(k.get("description")),
+                   **_asked_before_the_engine(tmp_path, order, by_ref=128, answer=lambda nth: _NEWER)) is None
+
+    assert order == ["is it still the head"] and posted == []
+    assert said[-1] == i18n.t("d.moved_free_own_key", "en")
+    settled, by, runs = seeded.execute(
+        "SELECT funnel->>'settled', funnel->>'overtaken_by', (SELECT count(*) FROM engine_runs) FROM reviews").fetchone()
+    assert (settled, by, runs) == ("moved", _NEWER, 0)
+    assert seeded.execute("SELECT count(*) FROM webhook_deliveries WHERE kind = 'hand_on'").fetchone()[0] == 1
+    assert f"is not reviewed — GitHub names {_NEWER[:12]} as the head now" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("failure", [
+    GitHubError("502"), HeadUnreadable("no head sha"), TimeoutError("timed out"), http.client.IncompleteRead(b"{"),
+], ids=lambda failure: type(failure).__name__)
+def test_an_unanswered_question_does_not_stop_the_review(seeded, tmp_path, monkeypatch, capsys, failure):
+    """No answer is not a moved head: the review runs, and is asked about again before it is published."""
+    order = []
+    _review(seeded, tmp_path, monkeypatch=monkeypatch, posted=lambda *a, **k: order.append("the comment") or 7,
+            **_asked_before_the_engine(tmp_path, order, by_ref=128,
+                                       answer=lambda nth: failure if nth == 1 else None))
+    assert order[:4] == ["is it still the head", "the engine", "is it still the head", "the comment"]
+    assert f"could not ask whether the head moved before the review ({type(failure).__name__}" in capsys.readouterr().err
+
+
+def test_a_head_the_ref_brought_is_not_asked_about_before_the_engine(seeded, tmp_path, monkeypatch):
+    """The ref is the pull request's current head, so the clone answers for it, and GitHub is asked once: before the
+    comment."""
+    order = []
+    _review(seeded, tmp_path, monkeypatch=monkeypatch, posted=lambda *a, **k: order.append("the comment") or 7,
+            **_asked_before_the_engine(tmp_path, order, by_ref=0, answer=lambda nth: None))
+    assert order[:order.index("the comment")] == ["the engine", "is it still the head"]

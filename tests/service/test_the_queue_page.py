@@ -17,12 +17,12 @@ import re
 import psycopg
 import pytest
 
-from diffox.service import admin_queue, delivery_words, fmt, language, metrics, panel, queue, records, webhook
+from diffox.service import admin_queue, delivery_words, fmt, language, metrics, queue, records, webhook
 from tests.service import proto_seed
 from tests.service.operator_html import metrics_of
 from tests.service.proto_seed import Uncommitted, plant_delivery
 from tests.service.shell_rows import get, page, said
-from tests.service.screens import _TOKEN
+from tests.service import operator_door
 from tests.service.test_webhook import _pr
 from tests.service import proto_fixtures  # noqa: E402
 
@@ -235,7 +235,7 @@ def test_a_delivery_an_operator_put_back_is_no_first_try(proto):
                          "WHERE delivery_id = %s", (guid,))
     assert state == queue.STATE_FAILED, "fixture: the queue gave up on it"
     r = proto.pages().doors["admin"].post(f"/admin/deliveries/{guid}/requeue", follow_redirects=False,
-                                          data={"token": panel.admin_form_token(_TOKEN), "view": "attention"})
+                                          data={"token": operator_door.FORM, "view": "attention"})
     assert r.status_code == 303 and r.headers["location"].endswith("done=requeued"), "put back by the route"
     before = metrics.queue_counts(proto.db)
     seeder.claim("orbit", guid)

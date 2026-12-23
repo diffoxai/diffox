@@ -4455,12 +4455,12 @@ def test_the_reader_language_funnel_reaches_the_ROW_and_not_only_the_JOURNAL(
 
 def test_the_recorded_funnel_carries_COUNTS_and_never_the_READERS_TEXT(
         seeded, tmp_path, monkeypatch):
-    """`records.forget_held_text` purges a held finding's TEXT after `HELD_TEXT_DAYS`, and
-    the payload this stage settles carries the reader's text in `translations` (its
-    `claims`, the held rows' text, left with the fold on 2026-09-23). Copying that text
-    into `usage` would be a second copy with no purge reaching it — a
-    retention promise broken by an observability fix, which is the shape of defect this
-    repository keeps finding one layer away from the change that caused it.
+    """A finding's text is stored nowhere (`records._FINDING_COLUMNS`), and the payload this
+    stage settles carries the reader's text in `translations` (its `claims`, the held
+    rows' text, left with the fold on 2026-09-23). Copying that text into `usage` would
+    store it, with no purge reaching it — an observability fix turned into a store of
+    customers' findings, which is the shape of defect this repository keeps finding one
+    layer away from the change that caused it.
 
     A POSITIVE CONTROL: the text is asserted to be IN the payload the handler was handed,
     so its absence from the row is a fact about the recorder and not about an empty stub.

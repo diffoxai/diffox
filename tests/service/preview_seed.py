@@ -143,20 +143,17 @@ _STAGE_SHARES = (("engine", 0.78), ("translation", 0.09), ("titles", 0.08), ("su
 #: contact sheet whose job is to show each word once. So this frame shows four of the five
 #: words, and the fifth is the linked test's, not a row's.
 _FINDINGS = [
-    # review_id, fingerprint, file, line, lens, severity, published, claim, reaction_up, reaction_down
-    ("pv-1", "f-1", "src/api/cart.py", 41, "Security", "high", True, "The token is compared with `==`.", 3, 1),
-    ("pv-1", "f-2", "src/api/cart.py", 88, "Cross-File Contracts", "low", False, "`quantity` may be negative here.", None, None),
-    ("pv-1", "f-3", "src/api/models.py", 12, "Silent Failure Hunter", "high", False, "The exception is swallowed.", None, None),
-    ("pv-2", "f-4", "web/app.js", 7, "Cross-File Contracts", "low", True, "`props.items` is not always an array.", 1, 1),
-    ("pv-3", "f-5", "src/api/pay.py", 120, "Security", "high", False, "The amount is read from the client.", None, None),
-    ("pv-3", "f-6", "src/api/pay.py", 131, "Silent Failure Hunter", "low", False, "Retry loops without a bound.", None, None),
-    ("pv-4", "f-8", "src/session/refresh.ts", 34, "Concurrency", "high", True,
-     "Two cold-start requests can both trigger a token refresh, and the second one "
-     "overwrites the session the first just wrote.", 1, 4),
-    ("pv-5", "f-9", ".github/workflows/nightly.yml", 18, "Performance", "low", True,
-     "The nightly rebuild still runs on every merge and adds four minutes to the critical path.", 5, 1),
-    ("pv-6", "f-7", "src/api/cart.py", 41, "Security", "high", True, "The token is compared with `==`.", None, None),
-    ("pv-b1", "f-b1", "app/session.ts", 22, "Silent Failure Hunter", "low", True, "The refresh error is dropped.", None, None),
+    # review_id, fingerprint, file, line, lens, severity, published, reaction_up, reaction_down
+    ("pv-1", "f-1", "src/api/cart.py", 41, "Security", "high", True, 3, 1),
+    ("pv-1", "f-2", "src/api/cart.py", 88, "Cross-File Contracts", "low", False, None, None),
+    ("pv-1", "f-3", "src/api/models.py", 12, "Silent Failure Hunter", "high", False, None, None),
+    ("pv-2", "f-4", "web/app.js", 7, "Cross-File Contracts", "low", True, 1, 1),
+    ("pv-3", "f-5", "src/api/pay.py", 120, "Security", "high", False, None, None),
+    ("pv-3", "f-6", "src/api/pay.py", 131, "Silent Failure Hunter", "low", False, None, None),
+    ("pv-4", "f-8", "src/session/refresh.ts", 34, "Concurrency", "high", True, 1, 4),
+    ("pv-5", "f-9", ".github/workflows/nightly.yml", 18, "Performance", "low", True, 5, 1),
+    ("pv-6", "f-7", "src/api/cart.py", 41, "Security", "high", True, None, None),
+    ("pv-b1", "f-b1", "app/session.ts", 22, "Silent Failure Hunter", "low", True, None, None),
 ]
 
 
@@ -241,31 +238,26 @@ def seed(db) -> None:
     # never from a hand-typed string that can drift from the shape the console wrote while it
     # published (`target=f"{review_id}#{seq}"`).
     seqs: dict = {}
-    for rid, fp, file, line, lens, sev, published, claim, up, down in _FINDINGS:
+    for rid, fp, file, line, lens, sev, published, up, down in _FINDINGS:
         seq = db.execute(
-            "INSERT INTO findings (review_id, fingerprint, file, line, lens, severity, published, claim, "
+            "INSERT INTO findings (review_id, fingerprint, file, line, lens, severity, published, "
             "                      reaction_up, reaction_down) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING seq",
-            (rid, fp, file, line, lens, sev, published, claim, up, down)).fetchone()[0]
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING seq",
+            (rid, fp, file, line, lens, sev, published, up, down)).fetchone()[0]
         seqs[fp] = (rid, seq)
     for fp, category in _CATEGORIES.items():
         db.execute("UPDATE findings SET category = %s WHERE fingerprint = %s", (category, fp))
     _seed_payments(db)
     # THE SENSITIVITY (2026-10-08): `acme` sits at Medium, every one of its reviews recorded the tier and the score it ran
-    # at, its posted findings carry the probability that posted them, and f-2 — held with its text — was held by the
+    # at, its posted findings carry the probability that posted them, and f-2 was held by the
     # setting. So the chips, the band, a tightening preview and a loosening one each have something of their own to draw.
     db.execute("UPDATE installations SET sensitivity = 'medium' WHERE installation_id = %s", (IID,))
     db.execute("UPDATE reviews SET sensitivity = 'medium', selector = 'single' WHERE installation_id = %s", (IID,))
     for fp, p in (("f-1", 0.82), ("f-4", 0.47), ("f-8", 0.66), ("f-9", 0.43), ("f-7", 0.91), ("f-2", 0.31)):
         db.execute("UPDATE findings SET select_p = %s WHERE fingerprint = %s", (p, fp))
     db.execute("UPDATE findings SET held_by = 'sensitivity' WHERE fingerprint = 'f-2'")
-    # WHAT A HELD FINDING KEEPS BESIDE ITS CLAIM (the review page's waiting card, panels-2026-10-08): what goes wrong
-    # and the fix it offered. On f-2 alone — so the one frame shows a card that kept all three and, in f-3, a card
-    # that kept only its claim. And f-1, which was published, carries the id of its comment, as a published finding
-    # does once GitHub answered: its row then leads to it.
-    db.execute("UPDATE findings SET failure_scenario = %s, fix = %s WHERE fingerprint = 'f-2'",
-               ("A cart line with quantity -1 lowers the order total, and the charge follows the total.",
-                'if quantity < 1:\n    raise ValueError("quantity must be at least 1")'))
+    # f-1, WHICH WAS PUBLISHED, CARRIES THE ID OF ITS COMMENT, as a published finding does once GitHub answered: its row then
+    # leads to it.
     db.execute("UPDATE findings SET comment_id = 2410552871 WHERE fingerprint = 'f-1'")
     _seed_actions(db, seqs)
     _seed_outcomes(db)

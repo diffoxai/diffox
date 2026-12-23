@@ -15,11 +15,11 @@ import re
 
 import pytest
 
-from diffox.service import flash, growth, kit, language, panel, records
+from diffox.service import flash, growth, kit, language, records
 from tests.service import proto_seed
 from tests.service.proto_seed import ACME
 from tests.service.shell_rows import page, said
-from tests.service.screens import _TOKEN
+from tests.service import operator_door
 from tests.service.operator_fixtures import _install_and_leave
 from tests.service import proto_fixtures  # noqa: E402
 
@@ -29,7 +29,7 @@ pytestmark = pytest.mark.usefixtures("_database_gate")
 
 
 def _post(pages, path: str, **data):
-    return pages.doors["admin"].post(path, data={"token": panel.admin_form_token(_TOKEN), **data}, follow_redirects=False)
+    return pages.doors["admin"].post(path, data={"token": operator_door.FORM, **data}, follow_redirects=False)
 
 
 def _status_of(db, iid: int) -> tuple[str, bool]:
@@ -100,16 +100,16 @@ def test_every_ceiling_a_post_got_wrong_is_named_and_nothing_is_written(proto):
 # --- the internal mark --------------------------------------------------------------------------------------------------
 
 def test_an_account_internal_by_rule_has_its_switch_locked(proto):
-    # THROUGH THE GITHUB DOOR: the page asks `counted_as(…, operator_ids=settings.operator_ids)` and only `_admin_github`'s
-    # settings name an operator (`PERSON_ID`); the password door's carry none, so "operator" could never be seen there.
+    # AS AN OPERATOR WHO HAS AN ACCOUNT IN THE CAST: the page asks `counted_as(…, operator_ids=settings.operator_ids)`, and
+    # the `admin` door's operator is nobody there, so "operator" could never be seen through it.
     iid = _an_operator_s_installation(proto.db)                              # sender_id = PERSON_ID
     assert growth.counted_as(proto.db, iid, operator_ids=(proto_seed.PERSON_ID,)) == "operator"    # positive control first
     pages = proto.pages()
-    html = page(pages, "admin-github", f"/admin/i/{iid}?tab=settings")
+    html = page(pages, "admin-own", f"/admin/i/{iid}?tab=settings")
     assert re.search(r'name="internal"[^>]*disabled', html) and f"/admin/i/{iid}/internal" not in html
     with language.speaking("tr"):
         assert "Bu hesap kural gereği dahili hesap sayılır." in said(html)
-    assert f"/admin/i/{ACME}/internal" in page(pages, "admin-github", f"/admin/i/{ACME}?tab=settings")     # control
+    assert f"/admin/i/{ACME}/internal" in page(pages, "admin-own", f"/admin/i/{ACME}?tab=settings")     # control
 
 
 # --- the stop and the standing ---------------------------------------------------------------------------------------------

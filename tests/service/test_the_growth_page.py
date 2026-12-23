@@ -10,7 +10,6 @@ IDS ARE THIS FILE'S OWN (4851xx installations, 8851xx accounts, logins `bu-*`).
 """
 from __future__ import annotations
 
-import base64
 import datetime as dt
 import re
 from contextlib import contextmanager
@@ -22,12 +21,12 @@ from fastapi.testclient import TestClient
 
 from diffox.service import admin_growth, fmt, growth, language, panel
 from diffox.service.settings import Settings
+from tests.service import operator_door
 from tests.service.operator_html import metrics_of, section, table_rows, tip_of, words
 from tests.service.shell_rows import said
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-TOKEN = "growth-business-token"
 OPERATOR = 88501
 UTC = dt.timezone.utc
 _NOW = dt.datetime(2031, 5, 21, 9, 0, tzinfo=UTC)                                          # a Wednesday; its month began on 1 May
@@ -44,11 +43,10 @@ def _open(conn):
 def _client(db) -> TestClient:
     app = FastAPI()
     language.mount_language(app)
-    panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1", admin_token=TOKEN,
-                                    operator_ids=(OPERATOR,)), connect=_open(db), now=lambda: _NOW)
+    panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
+                                    **{**operator_door.SETTINGS, "operator_ids": (OPERATOR,)}), connect=_open(db), now=lambda: _NOW)
     c = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
-    c.headers["Authorization"] = "Basic " + base64.b64encode(f"admin:{TOKEN}".encode()).decode()
-    return c
+    return operator_door.sign_in(c, db, who=OPERATOR)
 
 
 def _get(db, query: str = "") -> str:

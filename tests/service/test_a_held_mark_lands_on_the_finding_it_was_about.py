@@ -98,13 +98,12 @@ def test_a_declined_fingerprint_leaves_the_reasons_other_holds_already_gave(db, 
 
 def test_the_mark_never_reaches_a_row_the_engine_did_not_publish(db, monkeypatch):
     """The hold only ever saw published findings. An unpublished twin of the fingerprint was held by its own reason
-    (`refuted` is the one `offered_for_publishing` refuses), and overwriting it offers a withdrawn claim for posting."""
+    (`refuted`: a second check took the claim back), and overwriting it loses that reason."""
     rid = _declined_world(db, 7105)
     held = _row(db, rid, _FP, _LOUD)
     refuted = _row(db, rid, _FP, _LOUD, published=False, held_by="refuted")
     _decline(db, monkeypatch, 7105, rid, [_diag(_FP, _LOUD)])
     assert _held_by(db, rid) == {held: records.DECLINED, refuted: "refuted"}
-    assert records.offered_for_publishing("refuted") is False, "positive control: this is the reason that matters"
 
 
 def test_an_unpublished_twin_with_no_reason_of_its_own_is_left_unmarked_too(db, monkeypatch):

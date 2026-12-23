@@ -21,11 +21,11 @@ import re
 
 import pytest
 
-from diffox.service import panel, records, webhook
+from diffox.service import records, webhook
 from tests.service import proto_seed
 from tests.service.proto_seed import ACME
 from tests.service.shell_rows import page, said
-from tests.service.screens import _TOKEN
+from tests.service import operator_door
 from tests.service.operator_fixtures import _install_and_leave
 from tests.service.test_webhook import _installation
 from tests.service import proto_fixtures  # noqa: E402
@@ -43,7 +43,7 @@ _FRESH_SENDER = 9_511_102
 
 
 def _post(pages, path: str, **data):
-    return pages.doors["admin"].post(path, data={"token": panel.admin_form_token(_TOKEN), **data},
+    return pages.doors["admin"].post(path, data={"token": operator_door.FORM, **data},
                                      follow_redirects=False)
 
 

@@ -6,7 +6,6 @@ each assertion is about a row this file wrote being there or not — never about
 """
 from __future__ import annotations
 
-import base64
 import datetime as dt
 import re
 from contextlib import contextmanager
@@ -17,10 +16,10 @@ from fastapi.testclient import TestClient
 
 from diffox.service import language, panel
 from diffox.service.settings import Settings
+from tests.service import operator_door
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-TOKEN = "growth-page-token"
 OPERATOR = 88401
 UTC = dt.timezone.utc
 _NOW = dt.datetime(2026, 9, 21, 14, 0, tzinfo=UTC)
@@ -35,12 +34,13 @@ def _open(conn):
 
 
 def _client(db) -> "tuple[TestClient, dict]":
+    operator_door.opened(db, who=OPERATOR)
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                                    admin_token=TOKEN, operator_ids=(OPERATOR,)),
+                                    **{**operator_door.SETTINGS, "operator_ids": (OPERATOR,)}),
                       connect=_open(db), now=lambda: _NOW)
     c = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
-    return c, {"Authorization": "Basic " + base64.b64encode(f"admin:{TOKEN}".encode()).decode()}
+    return c, operator_door.auth()
 
 
 def _install(db, iid, login, account_id, *, at, status="allowed"):
@@ -52,9 +52,9 @@ def _install(db, iid, login, account_id, *, at, status="allowed"):
 
 def test_the_page_is_the_operators_alone(db):
     c, _auth = _client(db)
-    assert c.get("/admin/growth").status_code == 401
-    wrong = {"Authorization": "Basic " + base64.b64encode(b"admin:nope").decode()}
-    assert c.get("/admin/growth", headers=wrong).status_code == 401
+    refused = c.get("/admin/growth", follow_redirects=False)
+    assert (refused.status_code, refused.text) == (302, "") and refused.headers["location"].startswith("/login?")
+    assert c.get("/admin/growth", headers=_auth).status_code == 200, "POSITIVE CONTROL: the operator is let in"
 
 
 def test_the_rail_rows_close_the_business_views_in_every_language():
@@ -83,7 +83,7 @@ def test_the_rail_rows_close_the_business_views_in_every_language():
 
 # ---- the mark, from the installation's own page ----------------------------------------------
 
-FORM = panel.admin_form_token(TOKEN)
+FORM = operator_door.FORM
 
 
 def _post(db, iid, **data):

@@ -6,7 +6,6 @@ box for an account, a pull request or a delivery guid.
 """
 from __future__ import annotations
 
-import base64
 import re
 from contextlib import contextmanager
 
@@ -16,26 +15,27 @@ from fastapi.testclient import TestClient
 
 from diffox.service import delivery_words, metrics, panel
 from diffox.service.settings import Settings
+from tests.service import operator_door
 from tests.service.test_work_on_an_own_key_is_free import _hold_a_key
 from tests.service import ledger_before  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
-TOKEN = "s3cret-admin-token-ledger"
-FORM = panel.admin_form_token(TOKEN)
+FORM = operator_door.FORM
 
 
 def _client(conn):
+    operator_door.opened(conn)
     @contextmanager
     def _open():
         yield conn
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                                    admin_token=TOKEN), connect=_open)
+                                    **operator_door.SETTINGS), connect=_open)
     return TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
 
 
 def _auth():
-    return {"Authorization": "Basic " + base64.b64encode(f"admin:{TOKEN}".encode()).decode()}
+    return operator_door.auth()
 
 
 def _install(db, iid, login, status="allowed"):
@@ -216,8 +216,27 @@ def test_the_operator_searches_an_account_a_pull_request_and_a_delivery(db):
     # A DELIVERY OPENS ITS ACCOUNT'S TESLİMATLAR ON ITS OWN DAY (Task 17 reads `day`).
     assert "guid-ledger-9f8e7d" in dl and 'href="/admin/i/6106?tab=deliveries&amp;day=' in dl
     assert c.get("/admin/search?q=x", headers=_auth(), follow_redirects=False).status_code == 302
-    assert c.get("/admin/search?q=searchable").status_code == 401, "the search is behind the same door"
+    refused = c.get("/admin/search?q=searchable", follow_redirects=False)
+    assert refused.headers.get("location", "").startswith("/login?") and refused.text == "", "the search is behind the same door"
     assert metrics.search_reviews(db, None, "#77") and len(metrics.search_reviews(db, [6106], "#77")) == 1
+
+
+def test_a_search_hit_says_what_was_posted_of_what_was_found(db):
+    """A finished review's pill is one of two: nothing reached the pull request, or how much of it did. A review that kept
+    everything back says the first, and so does one whose only finding the engine published was kept off the pull request
+    afterwards: the pill reads what was SHOWN."""
+    _install(db, 6109, "pill-org")
+    for rid, pr, findings in (("p-held", 81, [(False, "budget"), (False, "scope")]),
+                              ("p-one", 82, [(True, None), (False, "budget"), (False, None)]),
+                              ("p-declined", 83, [(True, "declined")])):
+        _review(db, rid, 6109, repo="pill-org/api", pr=pr)
+        for n, (published, held_by) in enumerate(findings):
+            db.execute("INSERT INTO findings (review_id, fingerprint, published, held_by) VALUES (%s, %s, %s, %s)",
+                       (rid, f"{rid}-{n}", published, held_by))
+    page = _client(db).get("/admin/search?q=pill-org", headers=_auth()).text
+    pills = {rid: re.search(rf'href="/admin/i/6109/r/{rid}">.*?<span class="pill">([^<]*)</span>', page, re.S).group(1)
+             for rid in ("p-held", "p-one", "p-declined")}
+    assert pills == {"p-held": "nothing posted", "p-one": "posted 1 of 3", "p-declined": "nothing posted"}
 
 
 def test_a_two_letter_query_says_the_deliveries_were_not_searched(db):

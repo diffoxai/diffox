@@ -58,9 +58,9 @@ NOTHING_POSTED = "nothing_posted"
 def state_of(settled: Any, completed: Any, partial: Any) -> tuple[str, Optional[str]]:
     """A review's `state` and, for one that ended without running, why (`stopped_because`). THE CASE IS
     `records.review_ending`'s, the one decision of a review's ending that today's rows read: `settled` is `stopped`, then
-    `running` and `partial`, and the three cases a finished review splits into there are one state here, so what was
-    published, and what was kept back, is not asked."""
-    case = records.review_ending(settled=settled, completed=bool(completed), partial=bool(partial), held=0, published=0)
+    `running` and `partial`, and the two cases a finished review splits into there are one state here, so what was
+    published is not asked."""
+    case = records.review_ending(settled=settled, completed=bool(completed), partial=bool(partial), published=0)
     if case == "settled":
         key = str(settled)
         return "stopped", _STOPPED[key] if key in _STOPPED else NOTHING_POSTED

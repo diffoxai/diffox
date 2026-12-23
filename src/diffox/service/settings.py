@@ -409,11 +409,13 @@ class Settings:
     #: default is the shipped domain, without a trailing slash.
     public_url: str = "https://diffox.ai"
     #: The GitHub numeric user ids that may open `/admin` with their console session —
-    #: the operator as a person rather than as a password. `DIFFOX_OPERATORS`,
+    #: the operator as a person, and the only way in. `DIFFOX_OPERATORS`,
     #: comma-separated. A login is renameable and re-registrable — an operator who
     #: renames or deletes their account frees a name anybody can take — so the id is
-    #: what is compared, never the login: GitHub never reuses it. Empty means the
-    #: password is the only door.
+    #: what is compared, never the login: GitHub never reuses it. EMPTY MEANS NO
+    #: PANEL: `panel.mount_panel` mounts nothing without an operator and a sign-in, so an
+    #: unconfigured deployment — which is the DEFAULT one — answers 404 rather than
+    #: advertising a surface anyone can reach.
     operator_ids: tuple[int, ...] = ()
     #: THE ORIGINS A CONSOLE MAY CALL THE API FROM (`api`), and the only ones its sign-in sends a code back to.
     #: `DIFFOX_CONSOLE_ORIGINS`, comma-separated, each `https://host[:port]` (`http://` only for a loopback host, a
@@ -422,23 +424,11 @@ class Settings:
     #: may return to. UNSET, IT IS THIS SERVER'S OWN ADDRESS (`public_url`, `_console_origins`): the package carries the
     #: console and serves it beside the API, so the console a server has without being told of one is its own.
     console_origins: tuple[str, ...] = ("https://diffox.ai",)
-    #: The password for the control panel, or `None` when there is no panel.
-    #:
-    #: 🔴 ABSENCE MEANS OFF, NEVER OPEN. The routes are not mounted at all without it, so
-    #: an unconfigured deployment — which is the DEFAULT one — answers 404 rather than
-    #: advertising a surface anyone can reach. A control page that appears whenever
-    #: nobody set a password is the shape of every accidental exposure there has been.
-    #:
-    #: `_usable` and not `os.environ.get`: `PROOFREAD_ADMIN_TOKEN=` in a compose file is
-    #: the commonest deployment mistake there is, and a panel guarded by the empty string
-    #: is a panel guarded by nothing. Blank reads as absent, which is this file's rule
-    #: for every other secret it holds.
-    admin_token: Optional[str] = field(default=None, repr=False)
     #: THE SIGN-IN, in three parts (customer-panel spec 2026-09-02 §3, identity spec §2).
     #: The App's client id and client secret talk to GitHub; the session secret signs the
     #: state cookie. All three optional: the front door starts without a login, and
     #: `login.mount_login` mounts nothing unless all three are usable — the same rule
-    #: `admin_token` follows, because a page that appears when nobody configured it is
+    #: `operator_ids` follows, because a page that appears when nobody configured it is
     #: the shape of an accidental exposure.
     github_client_id: Optional[str] = None
     github_client_secret: Optional[str] = field(default=None, repr=False)
@@ -975,6 +965,20 @@ def asks(settings: "Settings", repo: Optional[str]) -> bool:
     return EVERY_REPOSITORY in settings.ask_repos or wanted in settings.ask_repos
 
 
+def _announce_a_retired_password(password: Optional[str], operators: Optional[str]) -> None:
+    """One journal line for a box that still sets the control panel's password, which nothing reads any more.
+
+    SAID, BECAUSE THE FAILURE IS SILENT: a server that had the password and names no operator loses its panel to a 404,
+    and the setting its operator would look at still looks right. The value is never printed.
+    """
+    if password is None:
+        return
+    then = ("the panel opens with the GitHub accounts it names, where the sign-in is set up" if operators is not None else
+            "there is no panel until it names one, as a numeric GitHub user id")
+    print(f"diffox: {_which_spelling('ADMIN_TOKEN')} is set and opens nothing any more: the control panel has no "
+          f"password. It reads {naming.name('OPERATORS')}, and {then}", file=sys.stderr)
+
+
 def _operators(raw: Optional[str]) -> tuple[int, ...]:
     """`DIFFOX_OPERATORS` as GitHub numeric user ids, blanks dropped and deduplicated, or
     a `ConfigurationError` naming the variable the operator actually set.
@@ -1126,7 +1130,7 @@ def load() -> Settings:
     # THROUGH `naming`, WHICH TAKES BOTH SPELLINGS. `_usable` still holds the rule for
     # the names this project did not choose (`DATABASE_URL`, the GitHub ones); these
     # three are ours and are mid-rename, so they are read by suffix.
-    admin_token = naming.usable("ADMIN_TOKEN")
+    _announce_a_retired_password(naming.usable("ADMIN_TOKEN"), naming.usable("OPERATORS"))
     cap = naming.usable("DAILY_REVIEW_CAP")
     suggest = naming.usable("SUGGEST_FIXES")
     open_signup = naming.usable("OPEN_SIGNUP")
@@ -1192,7 +1196,6 @@ def load() -> Settings:
         # `usable` already refused a blank; `strip()` here only removes what a unit
         # file's trailing space would otherwise send to the vendor as part of the id.
         reader_model=_reader_model(reader),
-        admin_token=admin_token,
         github_client_id=client_id,
         github_client_secret=client_secret,
         session_secret=session_secret,

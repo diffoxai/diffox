@@ -12,7 +12,6 @@ builds or touches appends its address and a marker of what it drew to `PATHS`; a
 """
 from __future__ import annotations
 
-import base64
 from contextlib import contextmanager
 
 import pytest
@@ -22,8 +21,9 @@ from fastapi.testclient import TestClient
 from diffox.service import language
 from diffox.service import panel as panel_mod
 from diffox.service.settings import Settings
+from tests.service import operator_door
 from tests.service.proto_seed import ACME
-from tests.service.screens import _TOKEN, EXAMPLE, World, prototype_world
+from tests.service.screens import EXAMPLE, World, prototype_world
 from tests.service import proto_fixtures  # noqa: E402
 
 proto, _proto_cast = proto_fixtures.proto, proto_fixtures._proto_cast  # the cast's fixtures, kept out of conftest
@@ -50,7 +50,7 @@ class _OneAtATime:
 
 
 def _panel(db, opener, world: World = EXAMPLE) -> TestClient:
-    """The operator panel through the password door, mounted as `screens._admin` mounts it — the
+    """The operator panel, mounted as `screens._admin` mounts it — the
     world's arms and clock — but on `opener`. Server exceptions are raised, so a refused nested open
     fails the test with the opener's own sentence rather than as a 500."""
     app = FastAPI()
@@ -58,11 +58,11 @@ def _panel(db, opener, world: World = EXAMPLE) -> TestClient:
         language.mount_language(app)
     panel_mod.mount_panel(
         app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                      admin_token=_TOKEN, arm_repos=world.arm_repos, default_arm=world.default_arm,
+                      **operator_door.SETTINGS, arm_repos=world.arm_repos, default_arm=world.default_arm,
                       ultra_selectable=world.ultra_selectable), connect=opener,
         now=lambda: world.now)
     client = TestClient(app, raise_server_exceptions=True)
-    client.headers["Authorization"] = "Basic " + base64.b64encode(f"op:{_TOKEN}".encode()).decode()
+    operator_door.sign_in(client, db)
     if world.lang is not None:
         client.cookies.set(language.COOKIE, world.lang)
     return client
@@ -139,7 +139,7 @@ def test_a_requeue_holds_one_connection_at_a_time(proto):
     opener = _OneAtATime(proto.db)
     guid = proto.cast.deliveries["failed"]
     r = _panel(proto.db, opener, prototype_world(proto.cast)).post(
-        f"/admin/deliveries/{guid}/requeue", data={"token": panel_mod.admin_form_token(_TOKEN)}, follow_redirects=False)
+        f"/admin/deliveries/{guid}/requeue", data={"token": operator_door.FORM}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith("done=requeued"), (r.status_code, r.text[:300])
     assert opener.opened >= 1 and opener.held == 0, "floor: the write went through the opener, and gave it back"
 
@@ -149,7 +149,7 @@ def test_an_approve_holds_one_connection_at_a_time(proto):
     opener = _OneAtATime(proto.db)
     fern = proto.cast.ids["fernway"]
     r = _panel(proto.db, opener, prototype_world(proto.cast)).post(
-        f"/admin/i/{fern}/approve", data={"token": panel_mod.admin_form_token(_TOKEN), "amount": "", "back": "installations"},
+        f"/admin/i/{fern}/approve", data={"token": operator_door.FORM, "amount": "", "back": "installations"},
         follow_redirects=False)
     assert r.status_code == 303 and "done=approved" in r.headers["location"], (r.status_code, r.text[:300])
     assert opener.opened >= 1 and opener.held == 0, "floor: the write went through the opener, and gave it back"
@@ -185,7 +185,7 @@ def test_the_settings_writers_hold_one_connection_at_a_time(proto, route, data, 
     pressed: a status that refuses the name or the departed row reads and writes nothing, on the same one."""
     opener = _OneAtATime(proto.db)
     r = _panel(proto.db, opener, prototype_world(proto.cast)).post(
-        f"/admin/i/{ACME}/{route}", data={"token": panel_mod.admin_form_token(_TOKEN), "back": "settings", **data},
+        f"/admin/i/{ACME}/{route}", data={"token": operator_door.FORM, "back": "settings", **data},
         follow_redirects=False)
     assert r.status_code == 303 and f"done={done}" in r.headers["location"], (r.status_code, r.text[:300])
     assert opener.opened >= 1 and opener.held == 0, "floor: the write went through the opener, and gave it back"

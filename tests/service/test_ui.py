@@ -149,7 +149,8 @@ def test_the_sidebar_lists_every_section_with_the_current_item_and_counts():
     sections to be found. Counts carry what needs a hand, spelled as every other number. Top to foot: the head, the
     sections, and the foot with the menu's two sidebar triggers; the person is in the menu, never written into the
     rail."""
-    menu = account_menu.password_door(base="/p", next_path="/admin")
+    menu = account_menu.build(base="/p", login="mina", accounts=[], current_id=None, install_url=None, operator=True,
+                              surface="admin", prefs_href="/p/admin/preferences")
     text = ui.page("diffox", "<p>x</p>", base="/p", menu=menu, nav=[
         {"label": "Overview", "href": "/p/console", "icon": "house", "on": True},
         {"label": "Billing", "href": "/p/console/i/42?tab=billing", "icon": "layers", "count": 1234,

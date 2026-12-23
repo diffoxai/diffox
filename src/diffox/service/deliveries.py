@@ -219,7 +219,7 @@ def main(argv: "list[str] | None" = None) -> int:
         # to "is the author a Bot", which is the conservative answer.
         mention, bot_id = app_mod.derived_identity(settings)
         redecided = webhook_mod.redecide_stranded(conn, settings, our_bot_id=bot_id, our_mention=mention)
-        # THE THIRTY DAYS THE CONSOLE STATES for a held finding's text.
+        # A FINDING'S TEXT IS NOT STORED: whatever an earlier version left goes on the first tick.
         forgotten = forget_held_text(conn)
         # THE CUSTOMER'S EXPIRED SESSIONS, on the same timer (customer-panel spec §3):
         # a row past its `expires_at` is already refused on read; this is the sweep that

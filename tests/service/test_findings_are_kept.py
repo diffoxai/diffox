@@ -274,28 +274,6 @@ def test_the_INSERT_NAMES_EACH_COLUMN_OVER_THE_VALUE_IT_HOLDS():
     assert got["line"] == finding["line"]
 
 
-def test_a_HELD_finding_keeps_its_text_and_a_PUBLISHED_one_keeps_none():
-    """A finding the gate held back can be published
-    later from the console, which needs its words; a published finding's words are on
-    the pull request and are not kept. The split is the privacy page's sentence."""
-    held = json.loads(json.dumps(ROWS["absorbed"]))
-    held["published"] = False
-    held["finding"].update({"claim": "the claim", "failure_scenario": "how it fails", "fix": "the fix"})
-    columns = dict(zip(records._FINDING_COLUMNS, records.finding_row(held, review_id="r")))
-    assert (columns["claim"], columns["failure_scenario"], columns["fix"]) == ("the claim", "how it fails", "the fix")
-    assert columns["published"] is False
-
-    published = json.loads(json.dumps(held))
-    published["published"] = True
-    columns = dict(zip(records._FINDING_COLUMNS, records.finding_row(published, review_id="r")))
-    assert (columns["claim"], columns["failure_scenario"], columns["fix"]) == (None, None, None)
-    assert columns["published"] is True
-
-    blank = json.loads(json.dumps(held))
-    blank["finding"]["fix"] = "   "
-    assert dict(zip(records._FINDING_COLUMNS, records.finding_row(blank, review_id="r")))["fix"] is None
-
-
 def test_the_privacy_column_outlives_the_code_that_read_it_by_one_release(db):
     """It was confirmed on 2026-09-12 that the mode was never in use, and the column's last reader
     left with it. THE DROP WAITS ONE RELEASE, because the documented rollback is

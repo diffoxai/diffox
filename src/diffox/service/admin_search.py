@@ -51,10 +51,10 @@ def reading(q: str) -> str:
 def review_flag(ending: str, *, settled=None, published=None, found=None) -> str:
     """A review's ending as its row's pill, for every ending `records.review_ending` can return: settled (the customer's
     word for how it settled, `console_reviews.settled_word`, its stored key in the tooltip and never as text), running,
-    partial, held, nothing posted, and posted N of M.
+    partial, nothing posted, and posted N of M.
 
     AN ENDING THIS LADDER DOES NOT KNOW RAISES, rather than borrowing another ending's word — the defect this ladder was
-    written against twice (a held review that read "done"; "nothing posted" and "posted 3 of 8" sharing one word). So does
+    written against twice (an ending that read "done"; "nothing posted" and "posted 3 of 8" sharing one word). So does
     the untagged ending ("") over counts it cannot hold: reaching it means something was published (`review_ending`
     refused "clean") and `found` counts a superset of it, so a `published` under 1 or a `found` under `published` is an
     impossible row, never a calm "posted 0 of 8"."""
@@ -64,8 +64,6 @@ def review_flag(ending: str, *, settled=None, published=None, found=None) -> str
         return kit.pill(tx("running"), tone="info")
     if ending == "partial":
         return kit.pill(tx("partial"), tone="warn")
-    if ending == "held":
-        return kit.pill(tx("held"))
     if ending == "clean":
         return kit.pill(tx("nothing posted"))
     if ending == "":
@@ -105,20 +103,19 @@ def _account_rows(accounts: list[tuple], *, base: str) -> list[str]:
 def _review_rows(reviews: list[tuple], *, base: str, now: dt.datetime) -> list[str]:
     """`metrics.search_reviews`' rows: the ending (`review_flag`, read by `records.review_ending` — the one resolver both
     panels' review rows call), the repository and pull request, the installation, what was shown of what was found and
-    when, and Bulgular to its findings. (What it was billed stood after when until nothing was charged: cleanup 8d.) THE `published` SLOT OF EACH ROW IS WHAT THE PULL REQUEST SHOWED:
+    when, and Aç to its page. (What it was billed stood after when until nothing was charged: cleanup 8d.) THE `published` SLOT OF EACH ROW IS WHAT THE PULL REQUEST SHOWED:
     the route replaces the engine's count by `posted.shown_by_review` before it hands the rows over (as the customer's
     search does), so the ending, the pill and the sentence read one number and a review whose published findings were all
     kept off the pull request draws "0 of N shown" instead of raising in `review_flag`."""
     rows = []
-    for iid, rid, repo, pr, when, completed, partial, settled, found, published, held in reviews:
-        ending = records.review_ending(settled=settled, completed=completed, partial=partial, held=held,
-                                       published=published)
+    for iid, rid, repo, pr, when, completed, partial, settled, found, published in reviews:
+        ending = records.review_ending(settled=settled, completed=completed, partial=partial, published=published)
         sub = " · ".join([tx("installation {id}", id=int(iid)),
                           tx("{pub} of {found} shown", pub=int(published or 0), found=int(found or 0)),
                           fmt.moment_text(when, now=now)])
         rows.append(kit.lrow(review_flag(ending, settled=settled, published=published, found=found)
                              + kit.e(delivery_words.target_text(repo, pr, None)), sub=sub,
-                             href=f"{base}/admin/i/{int(iid)}/r/{rid}", meta=kit.go(tx("Findings")), wrap=True))
+                             href=f"{base}/admin/i/{int(iid)}/r/{rid}", meta=kit.go(tx("Open")), wrap=True))
     return rows
 
 

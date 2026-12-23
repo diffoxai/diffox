@@ -27,7 +27,6 @@ TWO HALVES, AND NEITHER IS ENOUGH ALONE:
 """
 from __future__ import annotations
 
-import base64
 import json
 import os
 from contextlib import contextmanager
@@ -39,13 +38,13 @@ from fastapi.testclient import TestClient
 from diffox.service import handler, panel as panel_mod, records
 from diffox.service.identity import ReviewTarget
 from diffox.service.settings import Settings
+from tests.service import operator_door
 from diffox.service.states import STATE_NOT_ALLOWED, STATE_PENDING
 from tests.service import ledger_before  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-TOKEN = "op-token"
-FORM = panel_mod.admin_form_token(TOKEN)
+FORM = operator_door.FORM
 
 #: 🔴 FILE-UNIQUE IDS, BECAUSE A TEST DATABASE ACCUMULATES COMMITTED ROWS.
 #: `webhook_deliveries` is one of the two tables no rollback takes back (see
@@ -63,7 +62,7 @@ def _settings(**over):
     # connect rather than the assertion. `conftest._migrated_connection` sets the
     # variable and says why it has to travel out of band.
     base = dict(database_url=os.environ.get("DIFFOX_TEST_SCRATCH_URL", "postgresql:///x"),
-                webhook_secret="w", app_id="1", admin_token=TOKEN)
+                webhook_secret="w", app_id="1", **operator_door.SETTINGS)
     base.update(over)
     return Settings(**base)
 
@@ -76,13 +75,14 @@ def _connect(conn):
 
 
 def _client(conn):
+    operator_door.opened(conn)
     app = FastAPI()
     panel_mod.mount_panel(app, _settings(), connect=_connect(conn))
     return TestClient(app, raise_server_exceptions=False)
 
 
 def _auth():
-    return {"Authorization": "Basic " + base64.b64encode(f"op:{TOKEN}".encode()).decode()}
+    return operator_door.auth()
 
 
 def _install(conn, installation_id=_INST, *, status="allowed", balance=None):

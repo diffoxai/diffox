@@ -22,7 +22,8 @@ from diffox.service import admin_customers, fmt, kit, language, panel, records
 from tests.service.operator_html import section, words
 from tests.service.shell_rows import page, said
 from tests.service.test_an_operator_request_holds_one_connection_at_a_time import _panel
-from tests.service.screens import _TOKEN, prototype_world
+from tests.service import operator_door
+from tests.service.screens import prototype_world
 from tests.service.counting import Counting as _Counting
 from tests.service.operator_fixtures import _install_and_leave
 from tests.service import proto_fixtures  # noqa: E402
@@ -156,7 +157,7 @@ def test_onay_bekleyenler_draws_a_card_for_each_waiting_account_with_its_own_app
     waiting = admin_customers.listed(rows, "pending", None)
     assert 0 < len(waiting) <= admin_customers.NOTES_SHOWN, "fixture: the cast's waiting accounts fit the cards"
     assert any(c.waiting_prs for c in waiting) and any(not c.waiting_prs for c in waiting), "fixture: one has a pull request queued"
-    token = panel.admin_form_token(_TOKEN)                               # the password door's form token
+    token = operator_door.FORM                                           # the door's own session's form token
     for path in (LIST, f"{LIST}?status=allowed"):                        # under a chip that lists none of them, too
         html = proto.seen("admin", path)
         cards = section(html, "msr-h-waiting").split('<div class="card ops-note">')[1:]

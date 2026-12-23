@@ -67,14 +67,13 @@ OVERVIEW_DAYS = 30
 # CSV, LIVE IN `records` (`REVIEW_STATUSES`, `REVIEW_STATUS_WHERE`, `reviews_where`):
 # `records.review_counts_by_status` counts what each ending holds through the same
 # predicate, and `records` cannot import this module. One definition, read from both sides.
-#: THE ENDINGS A CUSTOMER'S LIST AND ITS SHEET ARE FILTERED BY: `REVIEW_STATUSES` without `held` and without `clean`. A finding
-#: diffox kept off the pull request is not a thing the customer's pages name (2026-11-01), so no chip, no count and no address
-#: selects the reviews that hold one; and `clean` reads the engine's `published`, which can disagree with the row's Posted figure
-#: (`SHOWN_ON_PR`), with no chip to draw it. An old `?status=held` or `?status=clean` bookmark is a value outside this set,
+#: THE ENDINGS A CUSTOMER'S LIST AND ITS SHEET ARE FILTERED BY: `REVIEW_STATUSES` without `clean`, which reads the engine's
+#: `published`, which can disagree with the row's Posted figure (`SHOWN_ON_PR`), with no chip to draw it. A finding diffox kept
+#: off the pull request is not a thing the customer's pages name (2026-11-01), so no ending selects the reviews that hold one. An old `?status=held` or `?status=clean` bookmark is a value outside this set,
 #: which both routes read as no filter: the whole list, as `reviews_where` widens on any ending it does not know. ONE SET for
 #: the page and the CSV. THE MARKS OF `records.REVIEW_FINDING_WHERE` JOIN THEM (the design of 2026-11-14): İncelemeler's
 #: "Kritik bulgulu" and "Değişmeden birleşen" tabs, each over the findings shown on the pull request alone.
-CUSTOMER_STATUSES: tuple = (tuple(s for s in REVIEW_STATUSES if s not in ("held", "clean"))
+CUSTOMER_STATUSES: tuple = (tuple(s for s in REVIEW_STATUSES if s != "clean")
                             + tuple(REVIEW_FINDING_WHERE))
 
 

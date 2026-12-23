@@ -11,7 +11,7 @@ copied table alone is a session. `HttpOnly` keeps scripts out, `Secure` keeps it
 plain HTTP, `SameSite=Lax` keeps a cross-site form from riding it.
 
 MOUNTED ONLY WHEN ALL THREE SECRETS ARE PRESENT, the rule `panel.mount_panel` follows for
-its password: absence means off, not open, and an unconfigured deployment answers 404.
+its operators: absence means off, not open, and an unconfigured deployment answers 404.
 
 THE TWO CALLS THAT LEAVE THIS BOX ARE INJECTED (`exchange`, `whoami`): the test package
 refuses the network, and a fake that accepts any keyword hides the contract — so the
@@ -90,10 +90,9 @@ def _hash(token_id: str) -> str:
 
 
 def form_token(session_secret: str, token_id_hash: str) -> str:
-    """A token only the page that authenticated can know — the panel's argument, with the
-    session standing where the operator's password stood: a browser attaches the session
-    cookie to a cross-site form, and this token is what that form cannot carry. Used by
-    the console for every customer write, and by the panel for an operator signed in
+    """A token only the page that authenticated can know, bound to the session: a browser
+    attaches the session cookie to a cross-site form, and this token is what that form
+    cannot carry. Used by the console for every customer write, and by the panel for an operator signed in
     with GitHub."""
     return hmac.new(session_secret.encode("utf-8"), token_id_hash.encode("utf-8"),
                     hashlib.sha256).hexdigest()

@@ -16,11 +16,11 @@ import urllib.parse
 
 import pytest
 
-from diffox.service import admin_audit, delivery_words, language, metrics, panel, queue, reconcile, records, states
+from diffox.service import admin_audit, delivery_words, language, metrics, queue, reconcile, records, states
 from tests.service.operator_html import words
 from tests.service.proto_seed import Uncommitted, plant_delivery
 from tests.service.shell_rows import page, said
-from tests.service.screens import _TOKEN
+from tests.service import operator_door
 from tests.service.test_the_queue_page import _rows
 from tests.service.test_what_needs_a_hand_is_one_set import _queue_nav_count
 from tests.service import proto_fixtures  # noqa: E402
@@ -58,7 +58,7 @@ def _plant_an_old_failure(proto, guid: str) -> None:
 
 
 def _post(pages, path: str, **data):
-    return pages.doors["admin"].post(path, data={"token": panel.admin_form_token(_TOKEN), **data},
+    return pages.doors["admin"].post(path, data={"token": operator_door.FORM, **data},
                                      follow_redirects=False)
 
 
@@ -98,7 +98,7 @@ def test_the_answer_goes_back_to_the_tab_it_came_from_through_the_proxy(proto):
     guid = proto.cast.deliveries["failed"]
     r = proto.pages().doors["admin"].post(f"/admin/deliveries/{guid}/requeue", follow_redirects=False,
                                           headers={"x-forwarded-prefix": "/ops"},
-                                          data={"token": panel.admin_form_token(_TOKEN), "view": "latest"})
+                                          data={"token": operator_door.FORM, "view": "latest"})
     assert r.status_code == 303 and r.headers["location"] == "/ops/admin/queue?view=latest&done=requeued"
     bogus = _post(proto.pages(), f"/admin/deliveries/{guid}/requeue", view="<b>")
     assert bogus.headers["location"] == "/admin/queue?view=attention&done=requeue-queued"     # an unknown tab is the first

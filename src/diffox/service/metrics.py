@@ -376,17 +376,13 @@ def reactions_fleet(conn: Any, *, days: int, before: int = 0) -> dict[str, tuple
 
 class ReactionRow(NamedTuple):
     """One standing comment somebody reacted to, as Geri bildirim's feed draws it (`recent_reactions`): where it stands
-    (`iid`, `review_id`, `repo`, `pr`, `file`, `line`), what it is (`lens`, `severity` as stored), its thumbs, and `seen`,
-    the moment the scan READ them (not the click: NULL before 2026-10-11, no backfill)."""
+    (`iid`, `review_id`, `repo`, `pr`), its category (`lens`), its thumbs, and `seen`, the moment the scan READ them (not the
+    click: NULL before 2026-10-11, no backfill). NO FILE AND NO LINE: which finding it was is the customer's to read."""
     iid: int
     review_id: str
-    seq: int
     repo: str
     pr: int
-    file: Optional[str]
-    line: Optional[int]
     lens: Optional[str]
-    severity: Optional[str]
     up: int
     down: int
     seen: Optional[dt.datetime]
@@ -406,14 +402,14 @@ def recent_reactions(conn: Any, *, days: int, limit: int) -> list[ReactionRow]:
 
     inner = one_row_per_comment_sql(
         " AND f.reaction_up IS NOT NULL AND r.created_at >= now() - make_interval(days => %s)",
-        extra=", r.installation_id AS iid, r.review_id, f.seq, r.repo, r.pr, f.file, f.line, f.severity, "
+        extra=", r.installation_id AS iid, r.review_id, f.seq, r.repo, r.pr, "
               f"coalesce(f.reaction_observed_at, f.reaction_reread_at) AS seen, {_class_sql()} AS cls")
     rows = conn.execute(
-        "SELECT d.iid, d.review_id, d.seq, d.repo, d.pr, d.file, d.line, d.lens, d.severity, d.reaction_up, d.reaction_down, "
+        "SELECT d.iid, d.review_id, d.repo, d.pr, d.lens, d.reaction_up, d.reaction_down, "
         f"d.seen FROM ({inner}) d WHERE d.reaction_up + d.reaction_down > 0 AND d.cls IS NOT NULL "
         "ORDER BY d.seen DESC NULLS LAST, d.seq DESC LIMIT %s", (_days(days), max(1, int(limit)))).fetchall()
-    return [ReactionRow(int(iid), rid, int(seq), repo, int(pr), file, line, lens, severity, int(up), int(down), seen)
-            for iid, rid, seq, repo, pr, file, line, lens, severity, up, down, seen in rows]
+    return [ReactionRow(int(iid), rid, repo, int(pr), lens, int(up), int(down), seen)
+            for iid, rid, repo, pr, lens, up, down, seen in rows]
 
 
 def totals_by_installation(conn: Any, ids: Iterable[int], *, days: int, scopes: Any = None) -> dict[int, dict]:
@@ -1539,13 +1535,9 @@ def search_reviews(conn: Any, installation_ids: list, q: str, limit: int = SEARC
     THE `published` SLOT CARRIES THE ENGINE'S COUNT here, and the operator's route replaces it by what was SHOWN
     (`posted.shown_by_review`) before it hands the rows over, as the customer's does; the customer's search shares this read.
 
-    `held` IS APPENDED, and it is the Reviews tab's own `held` predicate — the review still
-    holds a finding a manager could publish — read from `records.REVIEW_STATUS_WHERE` rather
-    than retyped, so a search hit's `held` and the Reviews tab's `held` filter select one set.
-
     `scopes` NARROWS EACH ACCOUNT TO WHAT ITS READER MAY READ (`_accounts`), and an account `installation_ids` names and
     `scopes` does not is read as none: the customer's search hands both."""
-    from diffox.service.records import REVIEW_STATUS_WHERE, pull_request_where  # noqa: PLC0415
+    from diffox.service.records import pull_request_where  # noqa: PLC0415
 
     q = _search_text(q)
     if installation_ids is not None and not installation_ids:
@@ -1568,8 +1560,7 @@ def search_reviews(conn: Any, installation_ids: list, q: str, limit: int = SEARC
         "SELECT r.installation_id, r.review_id, r.repo, r.pr, r.created_at, r.completed, r.partial, "
         "       r.funnel->>'settled', "
         "       (SELECT count(*) FROM findings f WHERE f.review_id = r.review_id), "
-        "       (SELECT count(*) FROM findings f WHERE f.review_id = r.review_id AND f.published), "
-        "       TRUE" + REVIEW_STATUS_WHERE["held"] + " "
+        "       (SELECT count(*) FROM findings f WHERE f.review_id = r.review_id AND f.published) "
         "FROM reviews r WHERE " + where + " ORDER BY r.created_at DESC LIMIT %s", args).fetchall()
 
 

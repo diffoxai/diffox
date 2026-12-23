@@ -218,7 +218,7 @@ def _consulted() -> tuple:
     suffixes = set(re.findall(suffix_read, source))
     assert {"GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"} <= full, (
         f"`settings.load` no longer reads these in full: {sorted(full)}")
-    assert {"ADMIN_TOKEN", "SESSION_SECRET"} <= suffixes, (
+    assert {"OPERATORS", "SESSION_SECRET"} <= suffixes, (
         f"`settings.load` no longer reads these by suffix: {sorted(suffixes)}")
     names = set(settings_module._REQUIRED) | full
     for suffix in suffixes:

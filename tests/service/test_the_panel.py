@@ -12,15 +12,11 @@ installation, see whether the practice is working, and change the two settings a
 has. Another review product, whose web app is the nearest published comparison, writes the same line into
 its own product record: *"The app is the control surface, never the delivery surface."*
 
-NO OAUTH IN THIS ROUND, DELIBERATELY. A customer login means sessions, callback, state
-and cookies — the largest new piece in the idea, and a new attack surface on a box that
-today accepts nothing but a signed webhook. The customer VIEW is built now and rendered
-under the operator's own credentials; when a second reader arrives, a login goes in front
-of the same page and nothing built here is thrown away.
+THE DOOR IS THE OPERATOR'S GITHUB SESSION (`operator_door`), and its own tests are in
+`test_the_operator_is_a_github_user_id.py`.
 """
 from __future__ import annotations
 
-import base64
 import json
 import re
 
@@ -30,18 +26,18 @@ from fastapi.testclient import TestClient
 from diffox.service.app import create_app
 from diffox.service import admin_account, panel
 from diffox.service.settings import Settings
+from tests.service import operator_door
 from diffox import pricing
 from tests.service.priced import priced
 from tests.service.test_work_on_an_own_key_is_free import _hold_a_key
 from tests.service import ledger_before  # noqa: E402
 
-TOKEN = "s3cret-admin-token"
-FORM = panel.admin_form_token(TOKEN)
+FORM = operator_door.FORM
 
 
-def _settings(*, admin_token=TOKEN):
+def _settings(**over):
     return Settings(database_url="postgresql:///x", webhook_secret="w",
-                    app_id="1", admin_token=admin_token)
+                    app_id="1", **{**operator_door.SETTINGS, **over})
 
 
 def _factory(conn):
@@ -54,13 +50,14 @@ def _factory(conn):
     return _open()
 
 
-def _client(conn, *, admin_token=TOKEN):
-    app = create_app(_settings(admin_token=admin_token), our_bot_id=1,
+def _client(conn, **over):
+    operator_door.opened(conn)
+    app = create_app(_settings(**over), our_bot_id=1,
                      our_mention="@vipuna", connect=lambda: _factory(conn))
     return TestClient(app, raise_server_exceptions=False)
 
 
-#: This module's own clients, one per (connection, token): `create_app` reads every shipped post from disk, and no
+#: This module's own clients, one per connection: `create_app` reads every shipped post from disk, and no
 #: test here changes the settings an app is built with. `_client` stays a fresh build for the modules that import it.
 _SHARED: dict = {}
 
@@ -71,18 +68,19 @@ def _one_app_per_module():
     _SHARED.clear()
 
 
-def _panel(conn, *, admin_token=TOKEN):
-    key = (id(conn), admin_token)
+def _panel(conn):
+    key = id(conn)
     if key not in _SHARED:
-        _SHARED[key] = _client(conn, admin_token=admin_token)
+        _SHARED[key] = _client(conn)
+    # EVERY TIME, NOT ONCE A CLIENT: the row is the test's, rolled back with it, and the client outlives the test.
+    operator_door.opened(conn)
     client = _SHARED[key]
     client.cookies.clear()
     return client
 
 
-def _auth(token=TOKEN):
-    raw = base64.b64encode(f"admin:{token}".encode()).decode()
-    return {"Authorization": f"Basic {raw}"}
+def _auth():
+    return operator_door.auth()
 
 
 def _install(db, installation_id=42, login="acme", status="pending"):
@@ -91,33 +89,30 @@ def _install(db, installation_id=42, login="acme", status="pending"):
                     "VALUES (%s, %s, %s)", (installation_id, login, status))
 
 
-def test_WITHOUT_A_TOKEN_THE_PANEL_DOES_NOT_EXIST(db):
-    """🔴 ABSENCE MEANS OFF, NOT OPEN. A control surface that appears whenever nobody
-    configured a password is the shape of every accidental exposure there has ever been.
-    `404`, not `401`: an unconfigured panel should not even advertise that it could be
-    reached, and the deployment that has not set the variable is the DEFAULT one."""
-    r = _panel(db, admin_token=None).get("/admin")
+@pytest.mark.parametrize("missing", [{"operator_ids": ()}, {"session_secret": None}, {"github_client_id": None},
+                                     {"github_client_secret": None}])
+def test_WITHOUT_AN_OPERATOR_OR_A_SIGN_IN_THE_PANEL_DOES_NOT_EXIST(db, missing):
+    """🔴 ABSENCE MEANS OFF, NOT OPEN. A control surface that appears whenever nobody was named is the shape of every
+    accidental exposure there has ever been. `404`, not a sign-in: an unconfigured panel should not even advertise that
+    it could be reached, and the deployment that names no operator is the DEFAULT one."""
+    _install(db)
+    r = _client(db, **missing).get("/admin", headers=_auth(), follow_redirects=False)
 
     assert r.status_code == 404, r.text
-    assert "installation" not in r.text.lower()
+    assert "acme" not in r.text
+    # POSITIVE CONTROL: the same request, on a box that has all four, is let in.
+    assert _panel(db).get("/admin", headers=_auth(), follow_redirects=False).status_code == 200
 
 
-def test_A_BLANK_TOKEN_IS_ALSO_ABSENT(db):
-    """`PROOFREAD_ADMIN_TOKEN=` in a compose file is the commonest deployment mistake
-    there is, and a panel guarded by the empty string is a panel guarded by nothing."""
-    r = _panel(db, admin_token="").get("/admin")
-
-    assert r.status_code == 404, r.text
-
-
-def test_the_wrong_password_is_refused_and_says_nothing(db):
+def test_a_request_with_no_session_is_refused_and_says_nothing(db):
     _install(db)
     c = _panel(db)
 
-    assert c.get("/admin").status_code == 401
-    r = c.get("/admin", headers=_auth("not-the-token"))
-    assert r.status_code == 401
-    assert "acme" not in r.text, "a refusal leaked the data it refused"
+    for headers in ({}, {"Cookie": "diffox_session=nobodys"}):
+        r = c.get("/admin/installations", headers=headers, follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"].startswith("/login?"), headers
+        assert r.text == "", "a refusal rendered a body"
+    assert "acme" in c.get("/admin/installations", headers=_auth()).text, "POSITIVE CONTROL: there was a name to leak"
 
 
 def test_the_operator_sees_every_installation_and_can_admit_one(db):
@@ -155,9 +150,9 @@ def test_AN_ARBITRARY_STATUS_NEVER_REACHES_THE_DATABASE(db):
         assert cur.fetchone()[0] == "pending", "an unknown status was written"
 
 
-def test_A_WRITE_NEEDS_MORE_THAN_THE_BROWSERS_STORED_PASSWORD(db):
-    """🔴 BASIC AUTH ALONE IS NOT ENOUGH FOR A POST. The browser attaches stored
-    credentials to a cross-site form submission, so a page anywhere could blocklist a
+def test_A_WRITE_NEEDS_MORE_THAN_THE_BROWSERS_COOKIE(db):
+    """🔴 THE SESSION ALONE IS NOT ENOUGH FOR A POST. The browser attaches its
+    cookie to a cross-site form submission, so a page anywhere could blocklist a
     paying customer with one hidden form. The token travels in the form as well, which
     only the page that rendered it knows."""
     _install(db, 42, "acme", "pending")
@@ -341,7 +336,9 @@ def test_the_installation_page_shows_a_30_day_stage_breakdown_and_the_paddle_fee
     paid_before.checkout(db, transaction_id="txn_fee_panel", installation_id=7, amount_usd="25.00", status="credited",
                          raw={"transaction_id": "txn_fee_panel", "totals": {"total": "2500", "fee": "175"}})
 
-    page = _panel(db).get("/admin/i/7?tab=overview&view=stages", headers=_auth()).text
+    # SIGNED IN AS A CLIENT, not by a header: the old address answers with a redirect, and a cookie given as a header
+    # is not sent on to where it leads.
+    page = operator_door.sign_in(_panel(db), db).get("/admin/i/7?tab=overview&view=stages").text
     balance_page = _panel(db).get("/admin/i/7?tab=balance", headers=_auth()).text
 
     assert "Cost by stage" in page
@@ -428,7 +425,6 @@ def test_a_review_whose_price_could_not_be_read_is_NOT_shown_as_free():
     Asserted on the renderer directly: the question is what the column PRINTS, and a
     round trip through the database would only prove psycopg returns None.
     """
-    from diffox.service import panel
 
     assert panel._money(None) == "—"
     assert panel._money(0) == "$0.00", "a measured zero must still read as a number"
@@ -481,48 +477,6 @@ def test_a_WRONG_form_token_is_refused_and_not_merely_a_missing_one(db):
     with db.cursor() as cur:
         cur.execute("SELECT status FROM installations WHERE installation_id = 42")
         assert cur.fetchone()[0] == "pending"
-
-
-def test_the_password_door_s_forms_carry_a_DERIVED_token_and_never_the_password(db):
-    """Every admin page printed `DIFFOX_ADMIN_TOKEN` itself into a hidden input — the
-    long-lived operator secret in the HTML of every page, every saved copy, every proxy
-    log (dev @ adf67234, `panel.py:448`). The form needs a value only an authenticated page
-    can know; a one-way derivation is that value, and the password is not."""
-    _install(db, 6, "acme", "pending")
-
-    page = _panel(db).get("/admin/i/6", headers=_auth()).text
-    assert TOKEN not in page
-    assert panel.admin_form_token(TOKEN) in page
-
-
-def test_the_password_itself_is_REFUSED_as_a_form_token(db):
-    """The derivation replaces the password everywhere a form token is checked, so the
-    password itself must stop working as one — a guard that still took `TOKEN` on trust
-    would make the derivation decorative."""
-    _install(db, 5, "acme", "pending")
-
-    r = _panel(db).post("/admin/i/5/status", headers=_auth(),
-                         data={"status": "allowed", "token": TOKEN}, follow_redirects=False)
-
-    assert r.status_code == 403, r.text
-
-
-def test_the_refusal_asks_the_BROWSER_to_authenticate_and_renders_nothing(db):
-    """Two halves of one response, and mutation kept both honest.
-
-    `WWW-Authenticate` is what turns a 401 into a password prompt; without it the
-    operator gets a blank screen and no way in — the panel would be unreachable by the
-    one person it is for. And the body stays EMPTY: a refusal that renders a page has
-    refused nothing, which a test asserting only "the login is absent" would not notice
-    if the page said anything else.
-    """
-    _install(db, 42, "acme", "pending")
-
-    r = _panel(db).get("/admin")
-
-    assert r.status_code == 401
-    assert r.headers.get("WWW-Authenticate", "").lower().startswith("basic")
-    assert r.text == "", f"the refusal rendered a body: {r.text!r}"
 
 
 def test_THE_LINKS_SURVIVE_A_PROXY_THAT_STRIPS_A_PREFIX(db):
@@ -1131,15 +1085,15 @@ def test_payments_for_is_newest_first_and_scoped_to_the_installation(db):
 # daily chart is replaced by the approved table").
 
 
-def test_the_operator_reads_a_review_s_findings_and_downloads_the_window(db):
+def test_the_operator_counts_a_review_s_findings_and_downloads_the_window(db):
     _install(db, 42, "acme", "allowed")
     _review_row(db, "r-1", findings=3, published=1)
     db.execute("UPDATE findings SET file = 'lib/x.py', line = 7, severity = 'blocking', lens = 'Security' "
                "WHERE review_id = 'r-1' AND published")
     page = _panel(db).get("/admin/i/42/r/r-1", headers=_auth()).text
-    # THE CONSOLE'S İNCELEME (premium panels S4, Task 14): the three findings counted in its first figure.
+    # COUNTED, AND NOT SHOWN: the three findings are the first figure, and where they stand is the customer's to read.
     proposed = page.split('<span class="m-label">Proposed</span>', 1)[1].split('<span class="fig">', 1)[1].split("<", 1)[0]
-    assert "lib/x.py" in page and "Security" in page and proposed == "3"
+    assert proposed == "3" and "lib/x.py" not in page
     assert _panel(db).get("/admin/i/42/r/missing", headers=_auth()).status_code == 404
     listing = _panel(db).get("/admin/i/42?tab=reviews", headers=_auth()).text
     assert '<tr data-href="/admin/i/42/r/r-1">' in listing and '<a class="pr-link" href="/admin/i/42/r/r-1">' in listing
@@ -1209,18 +1163,14 @@ def test_a_review_still_open_says_so_on_its_page(db):
     assert durum == "completed", durum
 
 
-def test_the_findings_ledger_and_the_figures_carry_what_the_merge_check_found(db):
+def test_the_review_page_counts_what_the_merge_check_found(db):
     _install(db, 42, "acme", "allowed")
     _review_row(db, "r-j", findings=2, published=1)
     db.execute("UPDATE findings SET at_merge = 'changed' WHERE review_id = 'r-j' AND published")
-    db.execute("UPDATE findings SET at_merge = 'file_gone' WHERE review_id = 'r-j' AND NOT published")
+    db.execute("UPDATE findings SET at_merge = 'unchanged' WHERE review_id = 'r-j' AND NOT published")
     client = _panel(db)
     page = client.get("/admin/i/42/r/r-j", headers=_auth()).text
-    # THE CONSOLE'S İNCELEME (premium panels S4, Task 14): the merge check's verdict rides on the posted finding's row, and
-    # "After the review" counts what of the shown was addressed. A held finding's verdict is not drawn there — the console's
-    # rows carry it for a posted finding only — and the held one is counted under Bekletilen.
-    posted = page.split('aria-labelledby="ind-h-written"', 1)[1].split("</section>", 1)[0]
-    assert ">changed</span>" in posted
+    # "After the review" counts what of the SHOWN was addressed; the held one is counted under Bekletilen.
     held = page.split('<span class="m-label">Held</span>', 1)[1].split('<span class="fig">', 1)[1].split("<", 1)[0]
     assert held == "1", "two found, one published"
     assert "<b>1</b> of 1 shown addressed before the merge" in page
@@ -1263,11 +1213,11 @@ def test_the_panel_offers_no_privacy_control_and_refuses_one_in_a_post(db):
     handler already does — after `_writable` — and the assertion below is what actually
     pins that position, not this one.
 
-    AN ANONYMOUS POST — NO TOKEN, NO AUTH HEADER — MUST GET 401, NOT 400. That is the
+    AN ANONYMOUS POST — NO TOKEN, NO SESSION — MUST GET THE SIGN-IN, NOT 400. That is the
     regression this test exists to catch: the refusal ran above `_writable` once already
     (the only way to make a tokenless guard test pass without also fixing the ordering),
     and without this assertion it can move back there silently. Mutation-verified two
-    ways: reverting the refusal to run before `_writable` turns this into `400 == 401`
+    ways: reverting the refusal to run before `_writable` turns this into `400 == 302`
     (confirmed: the anonymous POST comes back 400); short-circuiting the refusal
     entirely (`if False and "privacy" in nform`) turns the AUTHENTICATED post above into
     a 200 (`resp.status_code == 400` fails, `assert 200 == 400`) — `privacy` then
@@ -1291,11 +1241,12 @@ def test_the_panel_offers_no_privacy_control_and_refuses_one_in_a_post(db):
     resp = c.post(f"/admin/i/{_NO_PRIVACY_INSTALLATION}/settings", data={"privacy": "private", "token": FORM},
                   headers=_auth())
     assert resp.status_code == 400, resp.text
-    # THE ORDERING ITSELF, PINNED: no Authorization header and no session cookie, so
-    # `_writable` has nothing to authenticate — this must be the 401 challenge every
+    # THE ORDERING ITSELF, PINNED: no session cookie, so
+    # `_writable` has nothing to authenticate — this must be the redirect to the sign-in every
     # other request to this admin-only route gets, never the 400 above.
-    anon = c.post(f"/admin/i/{_NO_PRIVACY_INSTALLATION}/settings", data={"privacy": "private"})
-    assert anon.status_code == 401, anon.text
+    anon = c.post(f"/admin/i/{_NO_PRIVACY_INSTALLATION}/settings", data={"privacy": "private"},
+                  follow_redirects=False)
+    assert (anon.status_code, anon.headers.get("location")) == (302, "/login"), anon.text
     # The floor that used to stand here ("Task 6 drops the column; until then it is
     # still here") asserted the column was PRESENT — a deliberate temporary marker for
     # a task that had not landed yet. Task 6 landed as a DEFERRAL instead: the column
@@ -1311,7 +1262,7 @@ def test_the_panel_offers_no_summary_control_and_refuses_one_in_a_post(db):
 
     BOTH HALVES AGAIN: the form offers no such field, and a POST naming one is refused
     WHOLE, so the language riding beside it is not half-saved under a 400; the refusal
-    sits after `_writable`, so an anonymous POST is still the 401 every other one gets.
+    sits after `_writable`, so an anonymous POST is still sent to the sign-in like every other one.
     """
     _install(db, _NO_PRIVACY_INSTALLATION, "acme", "allowed")
     c = _panel(db)
@@ -1340,8 +1291,9 @@ def test_the_panel_offers_no_summary_control_and_refuses_one_in_a_post(db):
             cur.execute("SELECT lang FROM installations WHERE installation_id = %s",
                         (_NO_PRIVACY_INSTALLATION,))
             assert cur.fetchone() == (None,), (variant, "a refused POST still wrote")
-    anon = c.post(f"/admin/i/{_NO_PRIVACY_INSTALLATION}/settings", data={"summary_mode": "full"})
-    assert anon.status_code == 401, anon.text
+    anon = c.post(f"/admin/i/{_NO_PRIVACY_INSTALLATION}/settings", data={"summary_mode": "full"},
+                  follow_redirects=False)
+    assert (anon.status_code, anon.headers.get("location")) == (302, "/login"), anon.text
     # the control: the same POST without the retired key is an ordinary save
     ok = c.post(f"/admin/i/{_NO_PRIVACY_INSTALLATION}/settings",
                 data={"lang": "tr", "token": FORM}, headers=_auth(), follow_redirects=False)

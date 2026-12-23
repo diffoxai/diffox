@@ -7,7 +7,6 @@ each asserted against rows THIS FILE writes, beside a row that must not be count
 """
 from __future__ import annotations
 
-import base64
 import decimal
 import threading
 from contextlib import contextmanager
@@ -18,12 +17,12 @@ from fastapi.testclient import TestClient
 
 from diffox.service import panel, records
 from diffox.service.settings import Settings
+from tests.service import operator_door
 from tests.service import paid_before
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-_ADMIN = "actions-page-token"
-_FORM = panel.admin_form_token(_ADMIN)
+_FORM = operator_door.FORM
 
 #: Installations no other test file uses — grepped across `tests/` 2026-09-15 (zero hits for
 #: `471[0-9][0-9]`). One block, one id per scenario below.
@@ -66,11 +65,12 @@ def _open(conn):
 
 
 def _client(db):
+    operator_door.opened(db)
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                                    admin_token=_ADMIN), connect=(lambda: _open(db)))
+                                    **operator_door.SETTINGS), connect=(lambda: _open(db)))
     c = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
-    return c, {"Authorization": "Basic " + base64.b64encode(f"admin:{_ADMIN}".encode()).decode()}
+    return c, operator_door.auth()
 
 
 def _get(db):
@@ -85,9 +85,9 @@ def _get(db):
 def test_the_page_refuses_an_unauthenticated_or_wrongly_authenticated_request(db):
     _install(db, A)
     c, _auth = _client(db)
-    assert c.get("/admin/actions").status_code == 401
-    wrong = {"Authorization": "Basic " + base64.b64encode(b"admin:not-the-token").decode()}
-    assert c.get("/admin/actions", headers=wrong).status_code == 401
+    for headers in ({}, {"Cookie": "diffox_session=nobodys"}):
+        refused = c.get("/admin/actions", headers=headers, follow_redirects=False)
+        assert (refused.status_code, refused.text) == (302, "") and "/login" in refused.headers["location"], headers
     # POSITIVE CONTROL: the right credentials on the same route DO get in.
     ok, auth = _client(db)
     assert ok.get("/admin/actions", headers=auth).status_code == 200

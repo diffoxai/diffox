@@ -260,13 +260,10 @@ def test_the_funnel_is_not_nullable(db):
         _insert_review(db, funnel=None)
 
 
-def test_findings_carry_no_model_prose_except_a_held_findings_three_fields(db):
-    """The columns a later dashboard will want are deliberately absent — with ONE
-    exception, by decision: a held finding keeps its claim, failure
-    scenario and fix for thirty days so it can be published from the console
-    (`schema.sql` says why beside the columns). The quotation and the evidence stay
-    absent, and a PUBLISHED finding's three fields are NULL, which
-    `tests/service/test_findings_are_kept.py` pins at the row that reaches the table."""
+def test_findings_has_no_column_for_model_prose_but_three_that_wait_for_their_drop(db):
+    """The columns a later dashboard will want are deliberately absent. `claim`, `failure_scenario` and `fix` are there and
+    are written by nothing: they held a held finding's words until 2026-12-23 and wait for their drop (`schema.sql` says
+    when, `test_no_finding_s_text_is_kept.py` holds them empty)."""
     cols = {r[0] for r in db.execute(
         "SELECT column_name FROM information_schema.columns "
         "WHERE table_name = 'findings'").fetchall()}

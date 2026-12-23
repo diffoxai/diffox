@@ -230,10 +230,10 @@ def create_app(
     # THE STYLESHEET FIRST: public, no data, one route every panel page links.
     mount_ui(app)
     mount_webhook(app, settings, identity=identity, connect=connect)
-    # AFTER the webhook, and it mounts NOTHING without `admin_token`. The panel is a
+    # AFTER the webhook, and it mounts NOTHING without an operator and a sign-in. The panel is a
     # control surface on the same process the deliveries arrive on, so it is the half
     # that must not be able to take the other down: no route it adds may shadow
-    # `/webhook`, and a deployment that never configured a password gets no routes at
+    # `/webhook`, and a deployment that never named an operator gets no routes at
     # all rather than an open page.
     mount_panel(app, settings, connect=connect,
                 app_public=_visibility_that_can_be_learned_late(mention),

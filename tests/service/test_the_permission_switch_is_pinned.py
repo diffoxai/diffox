@@ -15,7 +15,6 @@ refuses `urlopen`, and a question this fake does not know is an `AssertionError`
 """
 from __future__ import annotations
 
-import base64
 import datetime as dt
 import itertools
 import re
@@ -27,11 +26,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg import sql
 
-from diffox.service import diary_store, language, records
+from diffox.service import diary_store, records
 from diffox.service import login as login_mod
 from diffox.service import panel as panel_mod
 from diffox.service.settings import Settings
-from tests.service.shell_rows import menu_of
 from tests.service.preview_seed import IID, LOGIN, seed
 from tests.service import proto_seed
 
@@ -42,7 +40,6 @@ MEMBER = 7
 PERSONAL = 8
 NOBODY = 9
 UNANSWERED = 10
-PASSWORD = "the-operator-password"
 SECRET = "s" * 32
 
 #: github user id -> (the reader's word in its token, its session login). PERSONAL's login is the
@@ -63,7 +60,7 @@ def _app(db, *, operator_ids=(OPERATOR,), whoami=(MEMBER, "mina")) -> "tuple[Fas
     https: every cookie is `secure=True` (`login._cookie`), so over http the state and session
     cookies would never come back."""
     settings = Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                        admin_token=PASSWORD, github_client_id="Iv1.client", github_client_secret="cs",
+                        github_client_id="Iv1.client", github_client_secret="cs",
                         session_secret=SECRET, operator_ids=operator_ids)
     app = FastAPI()
     panel_mod.mount_panel(app, settings, connect=_connect(db))
@@ -198,7 +195,7 @@ def test_every_admin_write_refuses_a_missing_or_foreign_token(db):
     assert posts
     before = _state(db, IID)
     for path in posts:
-        for data in ({}, {"token": panel_mod.admin_form_token(PASSWORD)}):
+        for data in ({}, {"token": "guessed"}):
             r = c.post(_concrete(db, path), data=data, follow_redirects=False)
             assert r.status_code == 403, (path, data)
     assert _state(db, IID) == before
@@ -290,23 +287,4 @@ def test_switching_hats_writes_only_the_hat_cookie_and_leaves_the_session_row_as
 # ---- requirement 2, today's half: no customer page links to `/admin` -----------------------
 
 
-# ---- the S1 halves: the account menu (requirements 5 and 6, and the password door) ---------
-
-def _basic() -> dict:
-    return {"Authorization": "Basic " + base64.b64encode(f"op:{PASSWORD}".encode()).decode()}
-
-
-def test_the_password_door_renders_its_rows_and_no_others(db):
-    """The password holder has no GitHub identity: no accounts, no permission switch, no personal preferences and
-    no sign-out — the header, the six languages, Yardım, Yasal and diffox.ai, and nothing else."""
-    seed(db)
-    _a, c = _app(db)
-    door = menu_of(c.get("/admin", headers=_basic()).text)
-    assert "admin · with the password" in door
-    assert re.findall(r'href="/lang/([a-z]{2})\?next=', door) == list(language.AVAILABLE)
-    for absent in ('data-menu-group="accounts"', 'data-menu-group="permission"', 'data-menu-item="prefs"', "<form"):
-        assert absent not in door, absent
-    _sign_in(db, c, OPERATOR)  # positive control: the GitHub door's menu carries every one of them
-    github = menu_of(c.get("/admin").text)
-    assert all(p in github for p in ('data-menu-group="accounts"', 'data-menu-group="permission"',
-                                     'data-menu-item="prefs"', f'href="{panel_mod.PREFERENCES}"', 'action="/logout"'))
+# ---- the S1 halves: the account menu (requirements 5 and 6) ---------

@@ -27,7 +27,6 @@ pytestmark = pytest.mark.usefixtures("_database_gate")
 
 MODELS = "/admin/models"
 _NOW = dt.datetime(2026, 9, 24, 12, 0, tzinfo=dt.timezone.utc)
-_TOKEN = "models-page-token"
 
 
 def _text(html: str) -> str:
@@ -62,11 +61,11 @@ def _connect(conn):
 
 def _session_client(conn, *, who_id: int, operator: bool, raw: str) -> TestClient:
     """A console session opened directly in the database, mounted beside `/admin/models` on ONE app (`operator_ids` is never
-    empty: with no operator named, `_by_session` refuses before it reads the session, which would pass this for another reason)."""
+    empty: with no operator named, the panel is not mounted, which would pass this for another reason)."""
     records.open_session(conn, token_id_hash=login_mod._hash(raw), github_user_id=who_id,
                          login="mina", token="ghu_tok", expires_at=_NOW + dt.timedelta(hours=8))
     settings = Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                        admin_token=_TOKEN, github_client_id="Iv1.client", github_client_secret="cs",
+                        github_client_id="Iv1.client", github_client_secret="cs",
                         session_secret="s" * 32, operator_ids=(who_id if operator else 990099,))
     app = FastAPI()
     panel.mount_panel(app, settings, connect=_connect(conn), now=lambda: _NOW)

@@ -199,6 +199,7 @@ def _panel(db):
 
     from diffox.service import panel  # noqa: PLC0415
 
+    _money.operator_door.opened(db)
     app = FastAPI()
     panel.mount_panel(app, _money._settings(), connect=_money._connect(db))
     return TestClient(app, base_url="https://testserver", raise_server_exceptions=False)

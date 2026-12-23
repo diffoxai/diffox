@@ -5,7 +5,6 @@ neighbours open an account in.
 """
 from __future__ import annotations
 
-import base64
 from contextlib import contextmanager
 
 import pytest
@@ -14,8 +13,7 @@ from fastapi.testclient import TestClient
 
 from diffox.service import panel
 from diffox.service.settings import Settings
-
-_ADMIN_TOKEN = "s3cret-fix1-token"
+from tests.service import operator_door
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 #: 5111: grepped `tests/` for every hard-coded installation id in the 5105-5140 range
@@ -31,20 +29,20 @@ def _connect(conn):
 
 
 def _admin_client(conn):
-    """The operator's own door (fix round 1, C1): `panel.mount_panel` under Basic auth,
+    """The operator's own door (fix round 1, C1): `panel.mount_panel` with a session,
     same construction `test_the_panel.py::_client`/`_auth` use — a separate app from
     `_client`'s console. The payment's words are the operator's Ödemeler's alone since the
     console's Faturalar left with Paddle (cleanup 8c; `admin_account.payment_state`)."""
+    operator_door.opened(conn)
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w",
-                                    app_id="1", admin_token=_ADMIN_TOKEN),
+                                    app_id="1", **operator_door.SETTINGS),
                       connect=_connect(conn))
     return TestClient(app, raise_server_exceptions=False)
 
 
 def _auth():
-    raw = base64.b64encode(f"admin:{_ADMIN_TOKEN}".encode()).decode()
-    return {"Authorization": f"Basic {raw}"}
+    return operator_door.auth()
 
 
 def _install(db, *, status="allowed", iid=IID):

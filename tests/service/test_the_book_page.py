@@ -9,7 +9,6 @@ IDS ARE THIS FILE'S OWN (8813…): other files COMMIT installations into the sam
 """
 from __future__ import annotations
 
-import base64
 from contextlib import contextmanager
 
 import pytest
@@ -18,10 +17,10 @@ from fastapi.testclient import TestClient
 
 from diffox.service import panel
 from diffox.service.settings import Settings
+from tests.service import operator_door
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-TOKEN = "book-page-token"
 
 #: This file's own installation.
 HOLDING = 881301
@@ -36,18 +35,17 @@ def _open(conn):
 
 def _settings(**kw) -> Settings:
     return Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                    admin_token=TOKEN, **kw)
+                    **{**operator_door.SETTINGS, **kw})
 
 
 def _client(conn, settings: Settings | None = None) -> TestClient:
-    """The password door — the one every other operator test in this suite uses. `settings`, when given, is a box built
+    """The operator's door (`operator_door`). `settings`, when given, is a box built
     earlier: a `Settings` is asked which book its ultra arm is priced by when it is made (`settings.Settings.__post_init__`),
     so a test that REPLACES the books builds its box first."""
     app = FastAPI()
     panel.mount_panel(app, settings or _settings(), connect=_open(conn))
     c = TestClient(app, raise_server_exceptions=False)
-    c.headers["Authorization"] = "Basic " + base64.b64encode(f"op:{TOKEN}".encode()).decode()
-    return c
+    return operator_door.sign_in(c, conn)
 
 
 def _install(db, iid, login):
@@ -55,13 +53,13 @@ def _install(db, iid, login):
                "VALUES (%s, %s, 'allowed')", (iid, login))
 
 
-def test_the_address_does_not_exist_where_no_password_is_configured(db):
-    """`mount_panel`'s early return is the security property: no `admin_token`, no routes."""
+def test_the_address_does_not_exist_where_no_operator_is_named(db):
+    """`mount_panel`'s early return is the security property: no operator, no routes."""
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1"),
                       connect=_open(db))
     assert TestClient(app, raise_server_exceptions=False).get("/admin/book").status_code == 404
-    # THE FLOOR: with a password the same request is answered — on to Özet.
+    # THE FLOOR: with an operator the same request is answered — on to Özet.
     led = _client(db).get("/admin/book", follow_redirects=False)
     assert (led.status_code, led.headers.get("location")) == (303, "/admin"), led.headers
 

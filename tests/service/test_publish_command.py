@@ -143,7 +143,7 @@ def test_with_no_handle_configured_nothing_is_a_command():
 
 # ------------------------------------------------------------------- the rows and the GitHub the tests below share
 
-def _seed(db, *, review_id="r-p", published=False, claim="the claim", at=None):
+def _seed(db, *, review_id="r-p", published=False, at=None):
     # ONE REVIEW PER HEAD SHA is a UNIQUE in the schema, so each seeded review gets its
     # own head — which is also true of production: a second review of one pull request
     # is a second push.
@@ -154,9 +154,9 @@ def _seed(db, *, review_id="r-p", published=False, claim="the claim", at=None):
                "(%s, 900, 'acme/api', 7, %s, '{}'::jsonb, %s, 0.4, 30, true, 555)",
                (review_id, f"sha-{review_id}", at or _NOW))
     db.execute("INSERT INTO findings (review_id, fingerprint, file, line, severity, lens, "
-               "published, claim, failure_scenario, fix, held_by) VALUES "
-               "(%s, 'feedfacefeed', 'src/a.py', 7, 'ERROR', 'prose vs code', %s, %s, 'how', 'fix', 'budget')",
-               (review_id, published, claim))
+               "published, held_by) VALUES "
+               "(%s, 'feedfacefeed', 'src/a.py', 7, 'ERROR', 'prose vs code', %s, 'budget')",
+               (review_id, published))
     return db.execute("SELECT max(seq) FROM findings WHERE review_id = %s",
                       (review_id,)).fetchone()[0]
 
@@ -331,8 +331,8 @@ def test_a_publish_command_is_answered_with_one_sentence_and_publishes_nothing(
     assert said == [i18n.t("x.pub_retired", "en")], said
     assert "http" not in said[0] and "/console" not in said[0], "the answer points at no page"
     assert not [p for p, _ in github.posts if p.endswith("/reviews")], "a finding was published"
-    assert db.execute("SELECT published, claim FROM findings WHERE seq = %s",
-                      (seq,)).fetchone() == (False, "the claim"), "the held row moved"
+    assert db.execute("SELECT published, held_by FROM findings WHERE seq = %s",
+                      (seq,)).fetchone() == (False, "budget"), "the held row moved"
     assert reactions == [(77, "eyes", False)], reactions
     # AND THIS SPELLING IS ROUTED HERE, NOT TO THE MENTION RULE. The handler no longer reads
     # the body, so without this the four cases walk one path and "no paid review" rests on

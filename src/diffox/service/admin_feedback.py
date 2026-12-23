@@ -264,13 +264,12 @@ def _thumbs(up: int, down: int) -> str:
 
 
 def _feed_row(r: metrics.ReactionRow, *, now: dt.datetime, base: str) -> str:
-    """One standing comment: its category and where it stands (linking to the finding on the operator's review page, never its text),
+    """One standing comment: its category (linking to its review on the operator's page, which counts findings and shows none),
     the repository and pull request, each non-zero thumb with its count, and when the scan read it (`—` where no reading is stamped)."""
-    href = f"{base}/admin/i/{int(r.iid)}/r/{r.review_id}#f-{int(r.seq)}"
+    href = f"{base}/admin/i/{int(r.iid)}/r/{r.review_id}"
     word = badges.agent_of(str(r.lens or ""), language.current())[0]
     seen = fmt.moment(r.seen, now=now) if r.seen is not None else "—"
-    return (f'<tr><td class="td-pr"><a class="pr-link" href="{kit.e(href)}">{kit.e(word)}</a>'
-            f'{kit.cell_sub(kit.where(r.file, r.line))}</td>'
+    return (f'<tr><td class="td-pr"><a class="pr-link" href="{kit.e(href)}">{kit.e(word)}</a></td>'
             f'<td class="td-repo"><span class="pr-no">{kit.e(r.repo)} · </span>#{int(r.pr)}</td>'
             f'<td class="td-cost num">{_thumbs(r.up, r.down)}</td><td class="td-when num">{seen}</td></tr>')
 

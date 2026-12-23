@@ -1,6 +1,6 @@
 """The account menu (premium panels S1, spec §4.3; `account-menu-spec.md`): one function builds it for both panels.
 
-Pure functions, no database: `account_menu.build` and `password_door` return already-rendered strings, and these
+Pure functions, no database: `account_menu.build` returns already-rendered strings, and these
 tests read the markup contract the frame and the later tests cut out — the groups, the items, the current row, the
 permission section an operator alone is given, and every name from GitHub kept as text.
 """
@@ -63,17 +63,6 @@ def test_an_account_row_carries_its_attention_line_only_when_it_has_one():
     beta = re.search(r'href="/p/console/i/43[?"][^>]*data-menu-item="account".*?</a>', panel, re.S).group(0)
     acme = re.search(r'href="/p/console/i/42[?"][^>]*data-menu-item="account".*?</a>', panel, re.S).group(0)
     assert '<span class="mi-attn">balance ~3 days</span>' in beta and "mi-attn" not in acme
-
-
-def test_the_password_door_has_exactly_its_rows():
-    with language.speaking("tr"):
-        door = account_menu.password_door(base="/p", next_path="/admin", site_pages=account_menu.SITE_PAGES).panel
-    assert "admin · parola ile" in door
-    assert re.findall(r'href="/p/lang/([a-z]{2})\?next=', door) == list(language.AVAILABLE)
-    for absent in ('data-menu-group="accounts"', 'data-menu-group="permission"', 'data-menu-item="prefs"', "<form"):
-        assert absent not in door, absent
-    github = _menu(operator=True, surface="admin").panel                       # positive control
-    assert all(p in github for p in ('data-menu-group="permission"', 'data-menu-item="prefs"', 'action="/p/logout"'))
 
 
 def test_the_install_row_is_absent_without_a_link():
@@ -139,29 +128,23 @@ def test_a_session_without_accounts_keeps_the_install_row_and_draws_no_account_r
     assert 'data-menu-item="account"' in listed and heading in listed, "with accounts, the heading stays"
 
 
-def _doors() -> dict[str, account_menu.Menu]:
-    """Both menus: a GitHub session's and the password door's."""
-    return {"github": _menu(operator=True), "password": account_menu.password_door(base="/p", next_path="/admin", site_pages=account_menu.SITE_PAGES)}
-
-
-def test_tema_is_a_row_of_both_menus_before_yardim_with_one_button_for_each_theme():
-    """THE THEME IS IN THE ACCOUNT MENU (the design of 2026-11-14), whichever door the reader came through: one row,
+def test_tema_is_a_row_of_the_menu_before_yardim_with_one_button_for_each_theme():
+    """THE THEME IS IN THE ACCOUNT MENU (the design of 2026-11-14): one row,
     "Tema", holding a button for each theme, after the language and before Yardım. The buttons are marked for the two
     scripts that work them — `data-theme-set` for the frame's theme script, `data-radio` inside a `data-menu-radios` row
     for this menu's keyboard — and CLAIM NOTHING THEMSELVES: no role and no state is written here, because without a
     script a button that said "checked" would be describing a control that cannot be worked."""
     with language.speaking("tr"):
-        doors = _doors()
-    for name, menu in doors.items():
-        rows = re.findall(r'<div class="mi-row" data-menu-item="theme" data-menu-radios>(.*?)</div>', menu.panel, re.S)
-        assert len(rows) == 1, (name, len(rows))
-        assert '<span class="mi-text">Tema</span>' in rows[0], name
-        assert re.findall(r'<button type="button" data-theme-set="(\w+)" data-radio>([^<]*)</button>', rows[0]) == [
-            ("light", "Açık"), ("dark", "Koyu")], name
-        assert "role=" not in rows[0] and "aria-checked" not in rows[0] and "aria-pressed" not in rows[0], name
-        before = 'data-menu-item="language"' if name == "github" else 'data-menu-item="lang"'
-        assert menu.panel.rindex(before) < menu.panel.index('data-menu-item="theme"') < menu.panel.index('data-menu-item="help"'), name
-        assert "data-theme-set" not in menu.foot + menu.rail + menu.phone, "the control is in the menu, not on a trigger"
+        menu = _menu(operator=True)
+    rows = re.findall(r'<div class="mi-row" data-menu-item="theme" data-menu-radios>(.*?)</div>', menu.panel, re.S)
+    assert len(rows) == 1, len(rows)
+    assert '<span class="mi-text">Tema</span>' in rows[0]
+    assert re.findall(r'<button type="button" data-theme-set="(\w+)" data-radio>([^<]*)</button>', rows[0]) == [
+        ("light", "Açık"), ("dark", "Koyu")]
+    assert "role=" not in rows[0] and "aria-checked" not in rows[0] and "aria-pressed" not in rows[0]
+    order = [menu.panel.index(f'data-menu-item="{item}"') for item in ("language", "theme", "help")]
+    assert order == sorted(order), order
+    assert "data-theme-set" not in menu.foot + menu.rail + menu.phone, "the control is in the menu, not on a trigger"
 
 
 def test_the_script_gives_the_theme_buttons_a_place_in_the_arrows_order_and_keeps_the_menu_open():
@@ -181,7 +164,7 @@ def test_the_script_gives_the_theme_buttons_a_place_in_the_arrows_order_and_keep
     assert "aria-checked" in script, "positive control: the script does write that attribute, on the account rows"
     assert "if(e.target.closest&&e.target.closest('a.mi'))close(false);" in script
     with language.speaking("tr"):
-        row = re.search(r'<div class="mi-row"[^>]*>.*?</div>', _doors()["github"].panel, re.S).group(0)
+        row = re.search(r'<div class="mi-row"[^>]*>.*?</div>', _menu(operator=True).panel, re.S).group(0)
     assert "<a " not in row and 'class="mi"' not in row, "nothing in the row is a link that closes the menu"
 
 
@@ -242,13 +225,6 @@ def test_inside_an_account_the_utility_row_is_its_settings_and_no_amount():
     assert 'data-menu-item="prefs"' in outside and 'data-menu-item="language"' in outside, "control: outside, they stay"
     assert 'data-menu-item="settings"' not in outside
     assert 'data-menu-item="prefs"' in admin and 'data-menu-item="language"' in admin, "the operator keeps them"
-
-
-def test_the_password_door_has_no_account_s_rows():
-    door = account_menu.password_door(base="/p", next_path="/admin", site_pages=account_menu.SITE_PAGES).panel
-    for absent in ("billing", "settings", "all-accounts", "prefs", "language"):
-        assert f'data-menu-item="{absent}"' not in door, absent
-    assert 'data-menu-item="theme"' in door and 'data-menu-item="help"' in door, "control: the door's own rows"
 
 
 def test_yetki_is_the_permission_section_unchanged_for_an_operator_and_absent_for_everyone_else():

@@ -1,10 +1,8 @@
-"""The operator as a person: a console session whose GitHub id is in
-`Settings.operator_ids` opens `/admin`, beside the password and never instead of it.
+"""The operator as a person: a console session whose GitHub id is in `Settings.operator_ids` opens `/admin`, and
+nothing else does.
 
-Two doors, one guard. What these tests pin: who gets in, whose form token each door's
-forms must carry, that the doors cannot vouch for each other's forms, and that the
-console shows the operator a "Fleet" link. No network: the console's GitHub calls are a
-fake, and the sign-in is never exercised — a session row is opened directly.
+What these tests pin: who gets in, whose form token a form must carry, where everybody else is sent, and that a password
+opens nothing. No network: the exchange with GitHub is a fake, and most tests open a session row directly.
 """
 from __future__ import annotations
 
@@ -17,20 +15,19 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from diffox import naming
 from diffox.service import login as login_mod, panel as panel_mod, records
-from diffox.service.settings import ConfigurationError, Settings, _operators
+from diffox.service.settings import ConfigurationError, Settings, _operators, load
 from tests.service.shell_rows import menu_of
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-PASSWORD = "the-operator-password"
 SECRET = "s" * 32
-FORM = panel_mod.admin_form_token(PASSWORD)
 
 
 def _settings(**over):
     base = dict(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                admin_token=PASSWORD, github_client_id="Iv1.client", github_client_secret="cs",
+                github_client_id="Iv1.client", github_client_secret="cs",
                 session_secret=SECRET, operator_ids=(1000001,))
     base.update(over)
     return Settings(**base)
@@ -66,10 +63,6 @@ def _session(conn, login, raw="sess-1", github_user_id=1000001):
     return raw
 
 
-def _basic():
-    return {"Authorization": "Basic " + base64.b64encode(f"op:{PASSWORD}".encode()).decode()}
-
-
 def test_the_setting_is_numeric_ids_deduplicated_and_blank_free():
     """A GitHub login is renameable and re-registrable: an operator who renames or deletes
     their account frees a name anybody can take, and that name opened `/admin`
@@ -98,32 +91,29 @@ def test_an_operator_s_session_opens_the_panel_with_its_own_form_token(db):
     # premium panels S4, Task 8, and Müşteriler's Onayla opens this page until Task 11's dialog.
     page = c.get("/admin/i/42")
     assert page.status_code == 200
-    # THE ACCOUNT MENU NAMES THE PERSON AND THE DOOR (premium panels S1): "<login> · via GitHub" heads it, and its
-    # last row is the sign-out the password door's menu does not have.
+    # THE ACCOUNT MENU NAMES THE PERSON (premium panels S1): "<login> · via GitHub" heads it, and its last row is the
+    # sign-out.
     menu = menu_of(page.text)
     assert "octo-lab · via GitHub" in menu
-    assert 'action="/logout"' in menu, "the session door has a sign-out; the password door has none"
+    assert 'action="/logout"' in menu
     token = login_mod.form_token(SECRET, login_mod._hash(raw))
-    assert f'name="token" value="{token}"' in page.text and PASSWORD not in page.text
+    assert f'name="token" value="{token}"' in page.text
     r = c.post("/admin/i/42/status", data={"token": token, "status": "allowed"}, follow_redirects=False)
     assert r.status_code == 303
     assert db.execute("SELECT status FROM installations WHERE installation_id = 42").fetchone()[0] == "allowed"
 
 
-def test_the_two_doors_cannot_vouch_for_each_other_s_forms(db):
+def test_one_session_s_form_does_not_carry_another_s_token(db):
     db.execute("INSERT INTO installations (installation_id, account_login, status) VALUES (42, 'acme', 'pending')")
     c = _app(db, _settings())
-    c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "octo-lab"))
-    r = c.post("/admin/i/42/status", data={"token": PASSWORD, "status": "allowed"}, follow_redirects=False)
-    assert r.status_code == 403, "a session's form does not carry the password"
-    session_token = login_mod.form_token(SECRET, login_mod._hash("sess-1"))
-    c.cookies.clear()
-    r = c.post("/admin/i/42/status", data={"token": session_token, "status": "allowed"},
-               headers=_basic(), follow_redirects=False)
-    assert r.status_code == 403, "the password's form does not carry a session token"
-    r = c.post("/admin/i/42/status", data={"token": FORM, "status": "allowed"},
-               headers=_basic(), follow_redirects=False)
-    assert r.status_code == 303, "the positive control: the password door, with its own derived token"
+    own, other = _session(db, "octo-lab"), _session(db, "octo-lab", raw="sess-2")
+    c.cookies.set(login_mod.SESSION_COOKIE, own)
+    foreign, mine = (login_mod.form_token(SECRET, login_mod._hash(raw)) for raw in (other, own))
+    data = {"status": "allowed"}
+    r = c.post("/admin/i/42/status", data={"token": foreign, **data}, follow_redirects=False)
+    assert r.status_code == 403, "a token of the same person's other session"
+    r = c.post("/admin/i/42/status", data={"token": mine, **data}, follow_redirects=False)
+    assert r.status_code == 303, "the positive control: the session's own token"
 
 
 def _sign_in(location):
@@ -169,7 +159,7 @@ def test_a_cookie_whose_session_is_gone_and_a_write_with_none_both_go_to_the_sig
     stale = c.get("/admin", follow_redirects=False)
     assert stale.status_code == 302 and _sign_in(stale.headers["location"]) == ("/login", {"next": ["/admin"]})
     c.cookies.clear()
-    write = c.post("/admin/i/42/status", data={"token": FORM, "status": "allowed"}, follow_redirects=False)
+    write = c.post("/admin/i/42/status", data={"token": "x", "status": "allowed"}, follow_redirects=False)
     assert write.status_code == 302 and _sign_in(write.headers["location"]) == ("/login", {}), write.headers
     assert db.execute("SELECT status FROM installations WHERE installation_id = 42").fetchone()[0] == "pending"
 
@@ -182,68 +172,61 @@ def test_the_sign_in_s_address_survives_a_proxy_that_strips_a_prefix(db):
     assert _sign_in(r.headers["location"]) == ("/vipuna/login", {"next": ["/admin"]}), r.headers
 
 
-def test_a_wrong_password_is_asked_again_and_is_not_sent_to_github(db):
-    """A request that brought an `Authorization` header is at the PASSWORD door, and the
-    browser asks again only when it is challenged again. With an operator's session beside
-    it the session still opens the page — the control that says the header alone refuses
-    nothing."""
-    c = _app(db, _settings())
-    wrong = {"Authorization": "Basic " + base64.b64encode(b"op:not-the-password").decode()}
-    r = c.get("/admin", headers=wrong, follow_redirects=False)
-    assert r.status_code == 401 and r.headers.get("WWW-Authenticate") == panel_mod._REALM and r.text == ""
+def test_a_password_opens_nothing_and_asks_for_nothing(db, monkeypatch, capsys):
+    """THE SHARED PASSWORD IS GONE. A box that still sets it starts, says so without printing it, and a request carrying
+    it is a request with no session: sent to the sign-in, never asked for a password and never let in. With the
+    operator's session beside it the header is not read at all."""
+    for name, value in (("DATABASE_URL", "postgresql:///x"), ("GITHUB_WEBHOOK_SECRET", "w"), ("GITHUB_APP_ID", "1"),
+                        ("GITHUB_CLIENT_ID", "Iv1.client"), ("GITHUB_CLIENT_SECRET", "cs"),
+                        (naming.name("SESSION_SECRET"), SECRET), (naming.name("OPERATORS"), "1000001"),
+                        (naming.name("ADMIN_TOKEN"), "the-old-password")):
+        monkeypatch.setenv(name, value)
+    settings = load()
+    said = capsys.readouterr().err
+    assert f"{naming.name('ADMIN_TOKEN')} is set and opens nothing" in said and "the-old-password" not in said, said
+    assert "the-old-password" not in repr(vars(settings)).replace(SECRET, ""), "no field holds it"
+    c = _app(db, settings)
+    basic = {"Authorization": "Basic " + base64.b64encode(b"admin:the-old-password").decode()}
+    r = c.get("/admin", headers=basic, follow_redirects=False)
+    assert (r.status_code, r.text) == (302, "") and "WWW-Authenticate" not in r.headers, r.headers
+    assert _sign_in(r.headers["location"]) == ("/login", {"next": ["/admin"]})
     c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "octo-lab"))
-    assert c.get("/admin", headers=wrong, follow_redirects=False).status_code == 200
-    # AND WITH SOMEBODY ELSE'S SESSION BESIDE IT the wrong password is still asked again:
-    # the header says which door this request is at, whoever the cookie belongs to.
-    c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "stranger", raw="sess-wrong-pw", github_user_id=7))
-    r = c.get("/admin", headers=wrong, follow_redirects=False)
-    assert r.status_code == 401 and r.headers.get("WWW-Authenticate") == panel_mod._REALM and r.text == ""
+    assert c.get("/admin", headers=basic, follow_redirects=False).status_code == 200
 
 
-def test_a_closed_password_door_still_lets_the_operator_s_session_in(db):
-    """The brake closes the PASSWORD door only (`panel._PasswordBrake`). After a run of wrong passwords the right one waits, and
-    the operator's GitHub session opens the panel as before — even from a browser still sending the wrong password."""
+def test_a_box_that_set_the_password_and_names_no_operator_is_told_what_to_set(monkeypatch, capsys):
+    """Its panel is a 404 from this release on, so the line it starts with has to name the setting that brings it back."""
+    for name, value in (("DATABASE_URL", "postgresql:///x"), ("GITHUB_WEBHOOK_SECRET", "w"), ("GITHUB_APP_ID", "1")):
+        monkeypatch.setenv(name, value)
+    for suffix in ("OPERATORS", "ADMIN_TOKEN"):
+        for spelling in naming.spellings(suffix):
+            monkeypatch.delenv(spelling, raising=False)
+    load()
+    assert "opens nothing" not in capsys.readouterr().err, "POSITIVE CONTROL: a box without it is told nothing"
+    monkeypatch.setenv(naming.name("ADMIN_TOKEN"), "the-old-password")
+    load()
+    said = capsys.readouterr().err
+    assert f"It reads {naming.name('OPERATORS')}, and there is no panel until it names one" in said, said
+
+
+def test_somebody_else_s_session_goes_to_the_console_and_reads_nothing(db):
+    db.execute("INSERT INTO installations (installation_id, account_login, status) VALUES (42, 'acme', 'pending')")
     c = _app(db, _settings())
-    for i in range(panel_mod.PASSWORD_MISSES_BEFORE_CLOSE):
-        guess = {"Authorization": "Basic " + base64.b64encode(f"op:guess-{i}".encode()).decode()}
-        c.get("/admin", headers=guess, follow_redirects=False)
-    assert c.get("/admin", headers=_basic(), follow_redirects=False).status_code == 429, "POSITIVE CONTROL: it is closed"
-    wrong = {"Authorization": "Basic " + base64.b64encode(b"op:not-the-password").decode()}
-    c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "octo-lab"))
-    assert c.get("/admin", follow_redirects=False).status_code == 200
-    assert c.get("/admin", headers=wrong, follow_redirects=False).status_code == 200
+    c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "stranger", github_user_id=7))
+    r = c.get("/admin/i/42", follow_redirects=False)
+    assert (r.status_code, r.headers.get("location"), r.text) == (302, "/console", "")
+    # AN OPERATOR'S LOGIN ON ANOTHER ID IS SOMEBODY ELSE: the id is what is compared, never the name.
+    c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "octo-lab", raw="sess-namesake", github_user_id=8))
+    r = c.get("/admin/i/42", follow_redirects=False)
+    assert (r.status_code, r.headers.get("location"), r.text) == (302, "/console", "")
+    c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "octo-lab", raw="sess-op"))
+    assert "acme" in c.get("/admin/i/42").text, "POSITIVE CONTROL: there was a page to read"
 
 
-def test_a_deployment_without_the_github_door_still_asks_for_the_password(db):
-    """THE REDIRECT AND THE ROUTE IT NAMES ANSWER TO ONE PREDICATE. With no operator named,
-    or without the sign-in's secrets, nobody can come back from a sign-in as the operator —
-    and in the second case `/login` is not mounted at all — so the only door there is keeps
-    its prompt. Without this a password-only deployment would send its operator to a 404."""
-    for settings in (_settings(operator_ids=()), _settings(session_secret=None)):
-        r = _app(db, settings).get("/admin", follow_redirects=False)
-        assert r.status_code == 401 and r.headers.get("WWW-Authenticate") == panel_mod._REALM, r.headers
-        assert "location" not in r.headers
-
-
-def test_without_operators_or_without_the_session_secret_the_session_door_does_not_exist(db):
-    for settings in (_settings(operator_ids=()), _settings(session_secret=None)):
-        c = _app(db, settings)
-        c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "octo-lab", raw=f"raw-{id(settings)}"))
-        assert c.get("/admin").status_code == 401
-        assert c.get("/admin", headers=_basic()).status_code == 200, "the password still works"
-
-
-def test_the_fleet_shows_the_session_door_the_way_back_and_the_password_door_none(db):
-    """Both ways round, in the account menu since premium panels S1 — the one place the reader asks "who am I
-    here, and where else can I be" — and no longer the hat switch beside the name.
-
-    🔴 IT WAS A RAIL ITEM AND THE PERSON WHO OWNS THIS DEPLOYMENT COULD NOT FIND IT:
-    "ben giriyorum direk admin olarak ama kullanıcı hesabıma geçiş yapamıyorum". The way back moved beside the name
-    in 2026-09 and into the menu the name opens in S1; what is asserted is unchanged: the session door has it, with
-    the operator surface ticked, and the password door has none.
-
-    The password door has no console session, so it gets no way back — `/console` would answer it with the sign-in,
-    and a hat you cannot wear is not a hat."""
+def test_the_fleet_shows_the_way_back(db):
+    """In the account menu since premium panels S1, the one place the reader asks "who am I here, and where else can I
+    be": the way back to their own accounts, and the operator surface ticked. It was a sidebar row once, and an
+    operator with an account of their own did not find it."""
     c = _app(db, _settings())
     c.cookies.set(login_mod.SESSION_COOKIE, _session(db, "octo-lab"))
     page = c.get("/admin")
@@ -252,8 +235,3 @@ def test_the_fleet_shows_the_session_door_the_way_back_and_the_password_door_non
     assert '<a href="/console?list=1" data-menu-item="my-accounts"' in menu, menu[:600]
     assert '<a href="/admin" data-menu-item="permission" class="mi mi-2" data-radio aria-current="true"' in menu, \
         "and says which one is on"
-    c.cookies.clear()
-    password = c.get("/admin", headers=_basic())
-    assert password.status_code == 200, "the positive control: the password door still opens"
-    assert 'id="account-menu"' in password.text, "positive control: the password door draws its own menu"
-    assert 'href="/console"' not in password.text and 'data-menu-group="permission"' not in password.text

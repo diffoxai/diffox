@@ -139,6 +139,16 @@ from diffox.service.identity import ReviewTarget
 #: is `openai/gpt-6-luna`.
 TIMEOUT_S = 900
 
+#: How long the first try of a review's clone, or of its head's fetch, gets before it is dropped and started once more on
+#: a new connection (`handler._from_github`). FROM THE BOX, 2026-12-22, over 30 days of reviews, 3,951 of them: from the claim
+#: to the first model call, with everything `prepare` does in it, p50 13s, p99 48s, and all but one inside 99s. A connection
+#: to GitHub that stalls does not come back: that day one held a clone for ten minutes and then broke, while the same box
+#: cloned for four other pull requests, and the next try was done inside a minute.
+#:
+#: A CLOCK AND NOT GIT'S OWN `http.lowSpeedLimit`: while GitHub counts the objects of a large repository next to nothing
+#: is sent, so a speed limit would end that clone on every try, and the repository would never be reviewed.
+FIRST_TRY_S = 180
+
 
 #: How much of what a failed engine said is journalled: enough for an exception and its message, and one line of the
 #: journal however long the message the engine was handed.
@@ -288,7 +298,8 @@ def fetch_head_by_commit_command(target: ReviewTarget) -> list[str]:
 
     SECOND AND NOT FIRST, because the ref is the pull request's CURRENT head and this is the one the webhook named: a
     force-push in between leaves a commit GitHub still serves and nobody wants reviewed, and it is the ref that shows
-    it is gone (`has_commit_command`'s question, after the fetch)."""
+    it is gone (`has_commit_command`'s question, after the fetch). Fetched this way the commit is always there, so the
+    handler asks GitHub whether the pull request still names it (`handler._review_in`)."""
     return [
         "git", "fetch", "--no-tags", "origin",
         f"+{target.head_sha}:{pull_head_ref(target.pr)}",

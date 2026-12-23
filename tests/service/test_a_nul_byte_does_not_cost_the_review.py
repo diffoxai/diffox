@@ -6,7 +6,9 @@ refused it ("text fields cannot contain NUL (0x00) bytes") → `record_findings`
 front of the post → the delivery went back to `pending` and the whole review ran again
 for the same NUL → the retry guard gave up with the placeholder promising a retry, the
 status saying "reviewing…", and the ledger saying 44¢. (The ledger's half — the charge given
-back once — left with the charge: cleanup 8d of the own-key program.)
+back once — left with the charge: cleanup 8d of the own-key program.) The claim itself is
+stored no more (2026-12-23), and any other string a model writes can carry the same byte:
+the rows here carry it in the path and the category, which are.
 """
 from __future__ import annotations
 
@@ -20,8 +22,8 @@ from diffox.service.records import _FINDING_COLUMNS
 
 
 def _row(**finding) -> dict:
-    base = {"claim": "a\x00b", "failure_scenario": "s\x00", "fix": "f", "file": "x.py",
-            "line": 1, "category": "correctness", "lens": "logic", "severity": "high"}
+    base = {"claim": "a\x00b", "failure_scenario": "s\x00", "fix": "f", "file": "x\x00.py",
+            "line": 1, "category": "correctness\x00", "lens": "logic", "severity": "high"}
     base.update(finding)
     return {"fingerprint": "nul-fingerprint", "published": False, "finding": base,
             "trace": [{"stage": "K1\x00", "passed": True}]}
@@ -31,8 +33,8 @@ def test_finding_row_strips_the_NUL_a_model_wrote():
     out = records.finding_row(_row(), review_id="r")
 
     assert not any("\x00" in v for v in out if isinstance(v, str)), out
-    assert out[_FINDING_COLUMNS.index("claim")] == "ab"
-    assert out[_FINDING_COLUMNS.index("failure_scenario")] == "s"
+    assert out[_FINDING_COLUMNS.index("file")] == "x.py"
+    assert out[_FINDING_COLUMNS.index("category")] == "correctness"
     assert "\\u0000" not in out[_FINDING_COLUMNS.index("trace_stages")]
 
 
@@ -55,10 +57,10 @@ def test_a_NUL_row_is_recorded_stripped_and_not_refused(db):
     rid = _review(db)
 
     assert records.record_findings(db, rid, [_row()]) == 1
-    claim = db.execute(
-        "SELECT claim FROM findings WHERE review_id = %s AND fingerprint = 'nul-fingerprint'",
-        (rid,)).fetchone()[0]
-    assert claim == "ab"
+    stored = db.execute(
+        "SELECT file, category FROM findings WHERE review_id = %s AND fingerprint = 'nul-fingerprint'",
+        (rid,)).fetchone()
+    assert stored == ("x.py", "correctness")
 
 
 def test_a_record_that_fails_leaves_the_connection_usable_and_the_delivery_alive(

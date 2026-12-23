@@ -748,7 +748,7 @@ def _ended(settled) -> console_reviews.ReviewRow:
         repo="acme/widgets", pr=12, created_at=_T, dollars=None, seconds=None, completed=False, partial=False,
         lens_failures=0, reaction_up=None, reaction_down=None, settled=settled, found=0, published=0,
         usage_lens_failures=None, review_id="r-12", merged_at=None, charged=None, price_version=None,
-        blocking_published=0, held_text=0, funnel=None, shown=0, shown_blocking=0)
+        blocking_published=0, funnel=None, shown=0, shown_blocking=0)
 
 
 def test_the_console_pill_for_it_is_neutral_and_the_other_endings_still_call_for_attention():
@@ -761,7 +761,7 @@ def test_the_console_pill_for_it_is_neutral_and_the_other_endings_still_call_for
         assert console_reviews.ending(_ended("already_reviewed"), key_tip=True) == (
             '<span class="pill" data-tip="already_reviewed">already reviewed</span>')
         assert console_reviews.ending(_ended("timed_out")) == '<span class="pill pill-attn">did not finish</span>'
-    assert records.review_ending(settled="already_reviewed", completed=False, partial=False, held=0,
+    assert records.review_ending(settled="already_reviewed", completed=False, partial=False,
                                  published=0) == "settled"
     assert [console_reviews.settled_tone(key) for key in records.SETTLEMENTS if key != "already_reviewed"] == (
         ["attn"] * (len(records.SETTLEMENTS) - 1)), "every other ending keeps the attention tone"

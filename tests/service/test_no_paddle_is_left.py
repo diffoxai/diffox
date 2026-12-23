@@ -38,12 +38,12 @@ LEFT = "left-on-the-box"
 @pytest.fixture
 def the_box(monkeypatch, _min_env):
     """The box's env file as the release finds it: Paddle's four lines still there, in every spelling, the system's a value
-    the old reader refused — beside the panel's password and the sign-in, so the application mounts every door a payment
+    the old reader refused — beside the panel's operator and the sign-in, so the application mounts every door a payment
     route could stand behind."""
     for suffix in PADDLE:
         for spelling in naming.spellings(suffix):
             monkeypatch.setenv(spelling, "production" if suffix == "PADDLE_ENV" else LEFT)
-    monkeypatch.setenv(naming.name("ADMIN_TOKEN"), "not-the-real-password")
+    monkeypatch.setenv(naming.name("OPERATORS"), "990001")
     monkeypatch.setenv(naming.name("SESSION_SECRET"), "s" * 32)
     monkeypatch.setenv("GITHUB_CLIENT_ID", "Iv1.client")
     monkeypatch.setenv("GITHUB_CLIENT_SECRET", "cs")

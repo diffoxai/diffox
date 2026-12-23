@@ -363,7 +363,7 @@ def test_an_engine_TIMEOUT_ends_the_delivery_instead_of_buying_a_second_run(
 
 def test_a_CLONE_timeout_ends_the_delivery_instead_of_buying_four_more_clones(
         seeded, tmp_path, monkeypatch):  # noqa: F811
-    """A clone that did not finish in 900 s will not finish in 900 s on the next handout.
+    """A clone that ran out of `engine.TIMEOUT_S`, over two connections, will run out of it on the next handout too.
     `_run` catches only `FileNotFoundError`; the `TimeoutExpired` reached `worker.run_once`,
     the delivery went back to `pending`, and `queue.MAX_ATTEMPTS` bought `MAX_ATTEMPTS - 1`
     more full clones of the same repository — `MAX_ATTEMPTS` × `engine.TIMEOUT_S` of one
@@ -383,7 +383,8 @@ def test_a_CLONE_timeout_ends_the_delivery_instead_of_buying_four_more_clones(
 
     assert world.once(1, post=lambda *a, **k: 4242, run=_clone_hangs) is None, (
         "a timeout that raises is handed out again")
-    assert world.spawned.count("clone") == 1 and "review" not in world.spawned
+    assert world.spawned.count("clone") == 2 and "review" not in world.spawned, (
+        "a stalled clone is started once more on the same handout (`handler._from_github`), and never a third time")
     assert _settled(seeded) == "timed_out"
     assert world.labels[-1] == ("success", t("d.failed", "en")), world.labels[-3:]
     # NOT `assert_the_surface_was_ended()`: that helper asserts an EDITED placeholder,
@@ -425,7 +426,7 @@ def test_a_RECLONE_TIMEOUT_ends_OUR_OWN_paid_delivery_on_attempt_TWO(seeded,  # 
         return world.run(argv, cwd=cwd, env=env, stdin=stdin, timeout=timeout)
 
     assert world.once(2, post=lambda *a, **k: 7777, run=_reclone_hangs) is None
-    assert world.spawned.count("clone") == 1 and "review" not in world.spawned
+    assert world.spawned.count("clone") == 2 and "review" not in world.spawned
     world.assert_the_engine_did_not_run_again()
     world.assert_no_money_moved()
     world.assert_the_surface_was_ended()

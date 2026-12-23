@@ -864,38 +864,6 @@ def _capture_row(real: dict, spec: dict, *, fingerprint: str) -> dict:
     return row
 
 
-def _plant_a_refuted_held_finding(db, installation_id: int) -> tuple[str, int]:
-    """One more held finding with its text on the account's newest review, refuted by a second check: the real capture
-    row's shape (`capture_rows.json`'s `published` entry, as the cast writes every finding), held, its verdict
-    `refuted` — the one reason a held finding was never offered for posting (`records.NOT_REFUTED`). Written through
-    `records.record_findings`. THE OPERATOR'S PAGES COUNT IT AS NOT WAITING (`panel._kept`), which is what the tests
-    that plant it pin; it lives here, with the other writers of the cast, and no test module exports it."""
-    rid = db.execute("SELECT review_id FROM reviews WHERE installation_id = %s ORDER BY created_at DESC LIMIT 1",
-                     (installation_id,)).fetchone()[0]
-    real = json.loads(_REAL_ROWS.read_text(encoding="utf-8"))["published"]
-    row = _capture_row(real, {"cls": MINOR, "category": "security", "published": False}, fingerprint="pf-9001")
-    row = copy.deepcopy(row)
-    row["finding"]["verdict"] = "refuted"
-    assert records.held_reason(row) == "refuted", "fixture: the plant reads as refuted"
-    assert records.record_findings(db, rid, [row]) == 1
-    seq = db.execute("SELECT seq FROM findings WHERE review_id = %s AND fingerprint = %s",
-                     (rid, "pf-9001")).fetchone()[0]
-    return rid, seq
-
-
-def _held_seq(db, installation_id: int) -> tuple[str, int]:
-    """A held finding of the r1 example whose text is still kept and that was not refuted: its review id and its seq. The
-    first such finding of the example's pull request, newest review first (`records.HELD_FINDING_WHERE` is the predicate
-    the operator's pages count by). Read straight from the rows, since nothing in `records` lists them for a customer now."""
-    ex = next(e for e in proto_sample.examples() if e.key == "r1")
-    found = db.execute(
-        "SELECT f.review_id, f.seq FROM findings f JOIN reviews r ON r.review_id = f.review_id "
-        "WHERE r.installation_id = %s AND r.repo = %s AND r.pr = %s AND " + records.HELD_FINDING_WHERE +
-        " ORDER BY r.created_at DESC, r.review_id, f.seq LIMIT 1", (installation_id, ex.repo, ex.pr)).fetchone()
-    assert found is not None, "fixture: the r1 example holds a finding with its text kept"
-    return found[0], found[1]
-
-
 def seed(db, *, traffic: bool = True) -> Cast:
     """Write the prototype's cast on `db` and answer what a reader needs to find it. `traffic=False` skips the
     ~10^5 tally adds of `proto_traffic.seed_traffic`, for the tests that read none."""
