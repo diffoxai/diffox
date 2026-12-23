@@ -233,8 +233,6 @@
    details' hint and id; and a card foot's sentence — what the stage card's figures are — read whole. */
 .page[data-route="operasyon-inceleme"] .title-row .meta { margin-top: 8px; }
 .page[data-route="operasyon-inceleme"] .title-row .meta dd { color: var(--ink-2); }
-.page[data-route="operasyon-inceleme"] .finding-extra b { font-weight: 500; color: var(--ink-2); }
-.page[data-route="operasyon-inceleme"] .finding-extra p { white-space: pre-line; }
 .page[data-route="operasyon-inceleme"] .sum { display: flex; flex-direction: column; }
 .page[data-route="operasyon-inceleme"] .sum-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
   padding: 8px 0; border-bottom: 1px solid var(--border); }

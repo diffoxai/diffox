@@ -5,7 +5,6 @@ The one-setting design: a customer chooses diffox or diffox ultra and nothing
 else, and the operator's door is not a way around it."""
 from __future__ import annotations
 
-import base64
 
 import pytest
 
@@ -55,9 +54,8 @@ def test_an_anonymous_post_naming_a_level_field_learns_nothing(db):
     which fields exist."""
     _install(db)
     c, _auth = _operator_client(db)
-    got = c.post(f"/admin/i/{IID}/settings", data={"sensitivity": "low", "token": _FORM}, follow_redirects=False,
-                 headers={"Authorization": "Basic " + base64.b64encode(b"admin:wrong").decode()})
-    assert got.status_code == 401
+    got = c.post(f"/admin/i/{IID}/settings", data={"sensitivity": "low", "token": _FORM}, follow_redirects=False)
+    assert (got.status_code, got.headers.get("location")) == (302, "/login")
 
 
 def test_a_post_naming_the_retired_floor_is_refused_whole(db):

@@ -1396,7 +1396,7 @@ html[data-theme="dark"] .side .theme-rows [data-theme-set="dark"] > .i { color: 
    open sidebar's — the same 48 px box with the same glyph at the same place, so the menu opens from one corner in
    either state. By `display`, so neither is in the tab order or the accessibility tree while the sidebar is open. */
 .side .row.rail-only, .side .acct-trigger[data-trigger="rail"] { display: none; }
-/* THE AVATARS: the account's rounded square (its colour step, or the fox for the password door) and the person's
+/* THE AVATARS: the account's rounded square (its colour step, or the fox for the operator surface) and the person's
    round initial. */
 .acct-trigger .av, .acct-menu .av { width: 32px; height: 32px; flex: none; display: grid; place-items: center; font-weight: 600;
   font-size: 12.5px; line-height: 18px; }
@@ -1786,7 +1786,6 @@ svg.i-14 { width: 14px; height: 14px; }
 /* A LIST CARD'S FOOT (S2, Task 12: İnceleme's posted findings) sits on the card's edges like its "more" row, and the row
    above it gives up its own rule, so one hairline stands between them. */
 .page .list-card > .card-foot { margin: 0 -20px -4px; }
-.page .list-card > .finding:has(+ .card-foot) { border-bottom: 0; }
 .page .card-foot b { font-weight: 500; color: var(--ink); }
 .page .fact { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .page .fact b { font-weight: 500; color: var(--ink); }
@@ -2066,23 +2065,7 @@ svg.i-14 { width: 14px; height: 14px; }
 .page .more { display: flex; justify-content: center; padding: 12px 20px; border-top: 1px solid var(--border); }
 .page .list-card > .more { margin: 0 -20px -4px; }
 
-.page .finding { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px 0; border-bottom: 1px solid var(--border); }
-.page .finding:last-child { border-bottom: 0; }
-.page .finding-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 18px; color: var(--ink-3); min-width: 0; }
 .page .path { color: var(--ink-2); overflow-wrap: anywhere; }
-.page .finding-text { grid-column: 1; margin: 0; }
-.page .finding-sub { grid-column: 1; margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-3); overflow-wrap: anywhere; }
-.page .finding-extra { grid-column: 1; color: var(--ink-3); font-size: 13px; line-height: 18px; }
-.page .finding-extra p { margin: 0; }
-.page .finding-extra p + p { margin-top: 4px; }
-.page .finding-act { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 8px; }
-.page .finding-act form { margin: 0; }
-/* A FINDING'S CATEGORY IS A LABEL, capitalised as the prototype draws it ("Doğruluk", `proto/pages/konsol-bulgular.js`):
-   the word stays the product's own (`badges.category_word`, lower case inside a badge's sentence), and the page's
-   language capitalises it — `lang="tr"` turns "i" into "İ". Its code spans are the prototype's `code`: ink, 500, no
-   monospace and none of today's wash (Global Constraints, Look). */
-.page .finding-meta > span:not([class]) { display: inline-block; }
-.page .finding-meta > span:not([class])::first-letter { text-transform: uppercase; }
 .page .react { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); }
 /* THE TOOLTIP (S2 review, fix 1; the prototype's `.tip`): `kit.TIP_SCRIPT` places it over the element it explains.
    WITHOUT A SCRIPT, the rail's pattern: the element's own `data-tip` drawn after it on hover and on keyboard focus, its
@@ -2099,7 +2082,6 @@ svg.i-14 { width: 14px; height: 14px; }
   max-width: 260px; padding: 6px 10px; border-radius: 8px; background: var(--tip-bg); color: var(--tip-ink);
   border: 1px solid var(--tip-border); font-size: 12.5px; line-height: 18px; font-weight: 500; white-space: normal;
   text-align: left; pointer-events: none; }
-.page .finding-text code { font: inherit; font-weight: 500; color: var(--ink); background: none; padding: 0; border-radius: 0; }
 
 /* THE SEGMENTED CONTROL: a well with an 8px corner, and the chosen part a card standing in it — the surface, the ink at
    500 and a hairline, where the others are the secondary ink at 400 (the design of 2026-11-14, `kit.css`'s `.seg`). */
@@ -2131,8 +2113,6 @@ svg.i-14 { width: 14px; height: 14px; }
   .page .seg.wide label > span { height: auto; min-height: 40px; padding: 4px 6px; white-space: normal; }
 }
 @container content (max-width: 560px) {
-  .page .finding { grid-template-columns: minmax(0, 1fr); }
-  .page .finding-act { grid-column: 1; grid-row: auto; }
   .page .tb-search-form { flex: 1 1 100%; margin-left: 0; }
   .page .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: 100%; mask-image: var(--fade-x); }
   .page .chips > a { flex: none; }

@@ -21,7 +21,6 @@ down is the one that takes a customer off the product.
 """
 from __future__ import annotations
 
-import base64
 from contextlib import contextmanager
 
 import pytest
@@ -30,26 +29,27 @@ from fastapi.testclient import TestClient
 
 from diffox.service import panel
 from diffox.service.settings import Settings
+from tests.service import operator_door
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
-TOKEN = "s3cret-admin-token-block"
-FORM = panel.admin_form_token(TOKEN)
+FORM = operator_door.FORM
 IID = 9310
 LOGIN = "acme"
 
 
 def _client(conn):
+    operator_door.opened(conn)
     @contextmanager
     def _open():
         yield conn
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w",
-                                    app_id="1", admin_token=TOKEN), connect=_open)
+                                    app_id="1", **operator_door.SETTINGS), connect=_open)
     return TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
 
 
 def _auth():
-    return {"Authorization": "Basic " + base64.b64encode(f"admin:{TOKEN}".encode()).decode()}
+    return operator_door.auth()
 
 
 def _install(db, status="allowed", *, gone=False):

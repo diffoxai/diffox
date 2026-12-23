@@ -1,5 +1,5 @@
 """İncelemeler's review row, and the list components it sits in (the panels' design of 2026-11-14, slice 4; COMPONENTS §7
-Table, Tabs, Filter chips, Pagination, Finding row).
+Table, Tabs, Filter chips, Pagination).
 
 THE ROW (`console_reviews.list_row`) draws the pull request's own title as text, never the cost, and a row without a title
 stands on its number. A review's product is named by the book its price tag names, the one reader of that format
@@ -16,7 +16,6 @@ import re
 import pytest
 
 from diffox import pricing
-from diffox.comment import badges
 from diffox.service import kit, language, products
 from tests.service import palette
 from tests.service.test_the_account_menu import service_imports
@@ -94,17 +93,6 @@ def test_an_empty_table_keeps_its_one_row():
     assert '<col><col class="w-96">' in out and 'style=' not in out
     with pytest.raises(KeyError):
         kit.table([("PR", "")], [], caption="x", cols=["123px"])
-
-
-def test_a_finding_row_carries_its_class_its_place_and_its_reason():
-    with language.speaking("tr"):
-        sugg = next(s for s in ("suggestion", "low", "nit") if badges.severity_word(s) == badges.SUGGESTION)
-        out = kit.finding(severity=sugg, category="Güvenlik", path="src/a.py:12", text="The <b> claim",
-                          sr="öneriler PR'a yazılmaz", act="<form></form>", anchor="f-7")
-    assert out.startswith('<div class="finding" id="f-7">')
-    assert 'class="pill pill-info"' in out and "Öneri" in out and '<span class="sr">: öneriler PR&#x27;a yazılmaz</span>' in out
-    assert '<p class="finding-text" lang="en">The &lt;b&gt; claim</p>' in out and "<form></form>" in out
-    assert "finding-text" not in kit.finding(severity=sugg, category="x", path="a:1", text=None)
 
 
 def test_a_narrow_rows_pair_in_words_is_read_from_the_left():

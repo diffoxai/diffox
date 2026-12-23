@@ -857,36 +857,27 @@ ALTER TABLE findings ADD COLUMN IF NOT EXISTS comment_id bigint;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS reaction_up integer;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS reaction_down integer;
 
--- 🔴 THE ONE EXCEPTION TO "NO PROSE", AND IT IS A DECISION. A
--- finding the gate held back is listed under the review with its reason, and the operator
--- asked for a way to publish one after the fact — "kullanıcı seçsin". Publishing needs
--- the sentence, and the sentence was nowhere: the clone is deleted when the review ends
--- and every column above is a fact about the finding, not its words. So the three
--- fields a finding is made of are kept HERE, for HELD findings only, for thirty days
--- (`records.HELD_TEXT_DAYS`, purged by the reconcile timer) and wiped the moment one is
--- published — the pull request has it from then on. A published finding stores nothing;
--- its text is on GitHub. The privacy page said exactly this until a change cut
--- every legal page to its short form, which names no span; the console is what states the
--- thirty days to the customer now (a review's "Kept text" box, the overview, the floor's help).
+-- `findings.claim`, `failure_scenario` and `fix` LOST THEIR WRITER AND THEIR LAST READERS ON 2026-12-23, so "NO MODEL PROSE"
+-- (this table's own note above) holds of every row again. They were its one exception: a HELD finding's words, kept for thirty
+-- days so that a reader could publish it from the console after the fact. That button left on 2026-11-01 and the last page
+-- that showed the words on 2026-12-23, and a text nobody can read is kept for nobody. The hourly sweep
+-- (`records.forget_held_text`) empties what an earlier version wrote.
+--
+-- NOT DROPPED YET, for the reason `installations.privacy` gives below, word for word: v0.211 names them in the INSERT of every
+-- finding, so dropping them in the release that removes that writer turns the documented rollback into `UndefinedColumn` on
+-- every review. The DROP lands, with the sweep, once the release carrying the removal is the oldest rollback target.
+-- `test_no_finding_s_text_is_kept.py` pins the deferral.
+--
+--   ALTER TABLE findings DROP COLUMN IF EXISTS claim;
+--   ALTER TABLE findings DROP COLUMN IF EXISTS failure_scenario;
+--   ALTER TABLE findings DROP COLUMN IF EXISTS fix;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS claim text;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS failure_scenario text;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS fix text;
 
--- THE HELD SET, AS AN INDEX: the rows the three columns above are kept for. The Findings
--- page counts this set once per chip — a decision `console.py` records rather than a
--- GROUP BY that could drift from the chip's own filter — and without this each count read
--- every row of `findings`, every installation's. It stays small by construction:
--- `forget_held_text` wipes `claim` after `HELD_TEXT_DAYS` and publishing clears the held
--- state, so a row leaves the index the day it stops being held. `severity` and `lens` ride
--- along because they are what the chips filter on, which lets a count finish inside the
--- index. 🔴 THE WHERE BELOW IS THE HELD PREDICATE AND MUST STAY PROVABLY IMPLIED BY IT —
--- `records._held_where` and `records.HELD_FINDING_WHERE`; a rewording the planner cannot
--- prove (a `coalesce`, an `IS NOT TRUE`) silently stops this serving them.
--- `test_the_held_counts_are_served_by_their_own_index.py` is what notices,
--- and its header carries the measurement that bought this and the mutations it was run against.
-CREATE INDEX IF NOT EXISTS findings_held_with_text
-    ON findings (review_id) INCLUDE (severity, lens)
-    WHERE NOT published AND claim IS NOT NULL;
+-- THE INDEX OVER THE HELD ROWS THAT CARRIED A TEXT, which served one count per chip of a page that is gone. No row can enter it
+-- now. An older tag's schema builds it again on a rollback, and its queries answer without it either way.
+DROP INDEX IF EXISTS findings_held_with_text;
 
 -- 🔴 THE ID SPACES ARE DIFFERENT AND THE COLUMN NAME CANNOT SAY SO. `reviews.comment_id`
 -- is an ISSUE comment (`/issues/comments/{id}`); this one is a PULL REVIEW comment

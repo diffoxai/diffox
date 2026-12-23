@@ -3,7 +3,7 @@ program, PR 4; cleanup 8b).
 
 Every account's work runs on its own Anthropic key or not at all (PR 2's gate, `records.held_back`), so the panel moves no
 money: a crafted Onayla POST's amount credits nothing, and Kredi ekle's address answers 404 and writes nothing. Drawn through
-the real routes of the operator's password door, in Turkish, on two accounts planted through the product's writers.
+the real routes of the operator's door, in Turkish, on two accounts planted through the product's writers.
 """
 from __future__ import annotations
 
@@ -13,14 +13,15 @@ import pytest
 
 pytest.importorskip("psycopg", reason="the `service` extra is not installed")
 
-from diffox.service import panel, records  # noqa: E402
+from diffox.service import records  # noqa: E402
+from tests.service import operator_door
 from tests.service.shell_rows import said  # noqa: E402
-from tests.service.screens import EXAMPLE, _TOKEN, _admin  # noqa: E402
+from tests.service.screens import EXAMPLE, _admin  # noqa: E402
 from tests.service import ledger_before  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-FORM = panel.admin_form_token(_TOKEN)
+FORM = operator_door.FORM
 #: The example world's operator door, speaking Turkish as the panels' own world does.
 TURKISH = dataclasses.replace(EXAMPLE, lang="tr")
 

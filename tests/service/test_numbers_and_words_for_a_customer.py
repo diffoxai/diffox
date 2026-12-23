@@ -37,7 +37,7 @@ def _review(**changes) -> console_reviews.ReviewRow:
     row = dict(repo="acme/api", pr=143, created_at=_WHEN, dollars=0.4521, seconds=387, completed=True, partial=False,
                lens_failures=0, reaction_up=1, reaction_down=0, settled=None, found=4, published=2,
                usage_lens_failures=None, review_id="r-1", merged_at=None, charged=0.46, price_version=pricing.NORMAL.tag,
-               blocking_published=0, held_text=0, funnel=None, shown=2, shown_blocking=0)
+               blocking_published=0, funnel=None, shown=2, shown_blocking=0)
     return console_reviews.ReviewRow(**{**row, **changes})
 
 

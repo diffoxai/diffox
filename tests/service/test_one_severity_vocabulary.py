@@ -58,8 +58,7 @@ def test_the_customer_s_word_for_every_severity_the_product_has_spelled(stored, 
 
 def test_both_consoles_read_the_one_word_function_and_panel_keeps_no_copy():
     assert panel_mod.severity_word is badges.severity_word
-    # THE CONSOLE'S REBUILT PAGES DRAW A CLASS THROUGH THE CATALOGUE'S PILL (`kit.severity_pill`, premium panels S2),
-    # which reads the badges' own function; the console keeps no word function of its own.
+    # THE CATALOGUE READS THE BADGES' OWN FUNCTION, and the console keeps no word function of its own.
     assert kit.badges.severity_word is badges.severity_word
     assert getattr(console_mod, "severity_word", badges.severity_word) is badges.severity_word
     # THE COMPOSITION LEFT WITH THE FUNCTION: `panel` imported `held_severity` only to write the

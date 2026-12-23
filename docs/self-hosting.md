@@ -21,7 +21,8 @@ In your organization's settings (or your own): **Developer settings → GitHub A
 | Field | Value |
 |---|---|
 | Homepage URL | `https://reviews.example.com` |
-| Callback URL | `https://reviews.example.com/api/v1/auth/callback` |
+| Callback URL | `https://reviews.example.com/api/v1/auth/callback`, which signs people in to the console |
+| Callback URL, a second one | `https://reviews.example.com/callback`, which signs you in to [the admin panel](#the-admin-panel) |
 | Setup URL | `https://reviews.example.com/welcome` |
 | Webhook URL | `https://reviews.example.com/webhook` |
 | Webhook secret | the output of `openssl rand -hex 32`; keep it for step 3 |
@@ -142,6 +143,33 @@ Another proxy has to run on the same machine and pass on the `Host` and `X-Forwa
 
 Each account's people see that account, and those who manage it on GitHub can change its settings.
 
+## The admin panel
+
+Your server has a panel for the person who runs it, at `/admin`. It lists the accounts that installed
+your App and lets a waiting one in, and it shows the review queue, what the models cost and who
+changed what. For a review it shows how it ran, what it cost and how many findings it had. The findings
+themselves are not there: an account's people read them in the console and on the pull request. The
+panel reads your own database and sends nothing to diffox.ai.
+
+There is no panel until you say who may open it, by GitHub user ID: a number, not the login. This
+prints yours:
+
+```sh
+curl -s https://api.github.com/users/<your login> | grep '"id"'
+```
+
+Put it in `server.env` and restart `diffox-service`:
+
+```sh
+DIFFOX_OPERATORS=1234567
+```
+
+Then open `https://reviews.example.com/admin` and sign in with GitHub. Several IDs are separated by
+commas. Anybody else who signs in is sent to the console.
+
+The people you name can read the reviews and findings of every account on your server, so tell your
+users who they are.
+
 ## More settings
 
 Off until you set them. The lists take `owner/repo` names separated by commas, or `*` alone for
@@ -166,6 +194,9 @@ every repository.
 
 To upgrade, stop the workers, install the new version, run `diffox-migrate`, and start everything
 again. The migration takes locks a running review holds, which is why the workers stop first.
+
+Up to version 0.211 the admin panel also opened with a password, `DIFFOX_ADMIN_TOKEN`. Later versions
+do not read it: set `DIFFOX_OPERATORS` before you upgrade, and delete the old line afterwards.
 
 Back up the database and `vault-private.pem`. Without that file the saved API keys cannot be opened,
 and each account has to save its key again.

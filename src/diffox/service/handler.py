@@ -89,7 +89,7 @@ from diffox.service.identity import (
     handed_on_head,
     target_from_body,
 )
-from diffox.service.pulls import head_sha, moved, resolved, reviewable_now, words_now
+from diffox.service.pulls import HeadUnreadable, head_sha, moved, resolved, reviewable_now, words_now
 from diffox.service.thumbs import read_one_finding
 from diffox.service.verify import _field
 from diffox.service.queue import Delivery, newer_push
@@ -203,6 +203,22 @@ def _run(argv: list[str], *, cwd: str, env: dict, stdin: Optional[str] = None,
         what = "the working directory does not exist" if not pathlib.Path(cwd).is_dir() \
             else "no such executable on this worker's PATH"
         raise WorkerError(f"could not run `{' '.join(argv[:2])}`: {what}") from None
+
+
+def _from_github(run, argv: list[str], *, target: ReviewTarget, cwd: str, env: dict,
+                 afresh: Callable[[], None] = lambda: None) -> subprocess.CompletedProcess:
+    """`run(argv)` for a clone or a fetch, and ONCE MORE on a new connection when the first has not finished in
+    `engine.FIRST_TRY_S`. `afresh` takes away what the killed try left behind.
+
+    BOTH TRIES TOGETHER GET `engine.TIMEOUT_S`, what one had: a repository that needs longer than the first try is
+    cloned by the second, and a second that runs out raises as the only one did."""
+    try:
+        return run(argv, cwd=cwd, env=env, timeout=engine.FIRST_TRY_S)
+    except subprocess.TimeoutExpired:
+        print(f"diffox: {target.repo}#{target.pr}: `{' '.join(argv[:2])}` had not finished after "
+              f"{engine.FIRST_TRY_S}s and is started again on a new connection", file=sys.stderr)
+        afresh()
+        return run(argv, cwd=cwd, env=env, timeout=engine.TIMEOUT_S - engine.FIRST_TRY_S)
 
 
 #: The two events a person types `@diffoxai` into: the pull request's conversation, and a
@@ -2466,9 +2482,11 @@ def _review_in(conn, delivery, target: ReviewTarget, *, token, settings,
                          own_key=keyed):
         return None
 
+    by_commit = None
     try:
-        cloned = run(engine.clone_command(target, str(clone)), cwd=cwd,
-                     env=engine.clone_env(token))
+        # A killed clone leaves its folder, and git clones into no folder that holds anything.
+        cloned = _from_github(run, engine.clone_command(target, str(clone)), target=target, cwd=cwd,
+                              env=engine.clone_env(token), afresh=lambda: shutil.rmtree(clone, ignore_errors=True))
         if cloned.returncode != 0:
             raise WorkerError(
                 f"could not clone {target.repo} for #{target.pr} (git exited "
@@ -2480,14 +2498,14 @@ def _review_in(conn, delivery, target: ReviewTarget, *, token, settings,
         # merged branch is deleted. `refs/pull/{n}/head` is where GitHub keeps it either
         # way. This runs INSIDE the clone and costs one round trip; without it `prepare`
         # exits 1 and says only that.
-        fetched = run(engine.fetch_head_command(target), cwd=str(clone),
-                      env=engine.clone_env(token))
+        fetched = _from_github(run, engine.fetch_head_command(target), target=target, cwd=str(clone),
+                               env=engine.clone_env(token))
         if fetched.returncode != 0:
             # A PULL REQUEST OPENED SECONDS AGO MAY HAVE NO `refs/pull/{n}/head` YET, and its commit is there all the
             # same (`engine.fetch_head_by_commit_command`). Raised here, it was a "not reviewed" on the pull request
             # until the next handout, two minutes later.
-            by_commit = run(engine.fetch_head_by_commit_command(target), cwd=str(clone),
-                            env=engine.clone_env(token))
+            by_commit = _from_github(run, engine.fetch_head_by_commit_command(target), target=target, cwd=str(clone),
+                                     env=engine.clone_env(token))
             if by_commit.returncode != 0:
                 raise WorkerError(
                     f"could not fetch the head of {target.repo}#{target.pr} (git exited "
@@ -2500,7 +2518,7 @@ def _review_in(conn, delivery, target: ReviewTarget, *, token, settings,
                   file=sys.stderr)
     except subprocess.TimeoutExpired as exc:
         # 🔴 A CLONE THAT DID NOT FINISH IN `TIMEOUT_S` WILL NOT FINISH IN `TIMEOUT_S` ON
-        # THE NEXT HANDOUT. Left uncaught, this reached `worker.run_once`, which returned
+        # THE NEXT HANDOUT, its second connection included (`_from_github`). Left uncaught, this reached `worker.run_once`, which returned
         # the delivery to `pending`, and `queue.MAX_ATTEMPTS` bought `MAX_ATTEMPTS - 1`
         # more full clones.
         # `WorkerError` (a clone that FAILED) still propagates and is still retried, which
@@ -2550,6 +2568,24 @@ def _review_in(conn, delivery, target: ReviewTarget, *, token, settings,
         records.settle(conn, review_id, "moved")
         _hand_on_later(conn, delivery, target, asked_for=asked_for)
         return None
+
+    # A HEAD FETCHED BY ITS COMMIT IS IN THE CLONE WHETHER OR NOT THE PULL REQUEST STILL NAMES IT, so the question above
+    # says nothing about it, and GitHub is asked here, before a model is paid to read a commit nobody wants reviewed.
+    # NO ANSWER IS NOT A MOVED HEAD: the review goes on, and the same question is asked again before it is published.
+    if by_commit is not None:
+        try:
+            overtaken = moved(target, token=token)
+        except (GitHubError, HeadUnreadable, *github_api.ABSORBED_EXCEPTIONS) as exc:
+            overtaken = None
+            print(f"diffox: {target.repo}#{target.pr}: could not ask whether the head moved before the review "
+                  f"({type(exc).__name__}: {exc}); it is asked again before the comment", file=sys.stderr)
+        if overtaken is not None:
+            _label_moved(target, token=token, status=status, lang=label_lang, ran=False)
+            print(f"diffox: {target.repo}#{target.pr} @ {(target.head_sha or '')[:12]} is not reviewed — GitHub names "
+                  f"{overtaken[:12]} as the head now; nothing posted", file=sys.stderr)
+            records.settle(conn, review_id, "moved", overtaken_by=overtaken)
+            _hand_on_later(conn, delivery, target, asked_for=asked_for)
+            return None
 
     # 🔴 THE INCREMENTAL BASE HAS TO EXIST IN THIS CLONE, and after a force-push it does
     # not. `reviewed[-1]` is a bare SHA of a head we reviewed before; the clone contains

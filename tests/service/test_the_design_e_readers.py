@@ -8,8 +8,7 @@ passes every test that only seeds what it should count.
 WHAT EACH ONE IS WRITTEN FOR, per the design's gap tables: `actions_for` and
 `latest_action_for` for an operator's audit feed and a "set by" line on the installations
 ledger; `review_counts_by_status` for a count per ending of the Reviews table; `votes_by_lens_fleet`
-for a per-agent table of the fleet; the `held` column of `search_reviews` for a search hit's
-ending; `pull_title` for a single review's heading.
+for a per-agent table of the fleet; `pull_title` for a single review's heading.
 """
 from __future__ import annotations
 
@@ -25,11 +24,6 @@ import pytest
 from diffox.service import console as console_mod
 from diffox.service import github, metrics, records
 from diffox.service.github import GitHubError, RateLimited
-from tests.service import proto_seed
-from tests.service.proto_seed import ACME
-from tests.service import proto_fixtures  # noqa: E402
-
-proto, _proto_cast = proto_fixtures.proto, proto_fixtures._proto_cast  # the cast's fixtures, kept out of conftest
 
 
 #: Installations no other test in this suite writes. Several tests COMMIT rows, and a fleet-wide reader cannot be
@@ -86,9 +80,9 @@ def test_the_endings_are_one_definition_that_the_console_reads_rather_than_a_cop
     assert console_mod.REVIEW_STATUSES is records.REVIEW_STATUSES
     # The list the chips offer IS the predicate map's keys, so the two cannot come apart.
     assert records.REVIEW_STATUSES == tuple(records.REVIEW_STATUS_WHERE)
-    # İNCELEMELER'S TWO (premium panels S2, Task 7) JOIN AT THE END: `done` and `stopped` are its chips; `clean` and
-    # `held` stay so an old bookmark still filters.
-    assert records.REVIEW_STATUSES == ("running", "partial", "clean", "held", "done", "stopped"), (
+    # İNCELEMELER'S TWO (premium panels S2, Task 7) JOIN AT THE END: `done` and `stopped` are its chips; `clean` stays so an
+    # old bookmark still filters. `held` left on 2026-12-23, with the texts it counted.
+    assert records.REVIEW_STATUSES == ("running", "partial", "clean", "done", "stopped"), (
         "the endings in this order; a reorder is a visible change and belongs in its own diff")
     for gone in ("STATUSES_FILTER", "_STATUS_WHERE", "_reviews_where"):
         assert not hasattr(console_mod, gone), f"console still carries its own {gone}"
@@ -96,25 +90,24 @@ def test_the_endings_are_one_definition_that_the_console_reads_rather_than_a_cop
 
 def test_an_ending_is_a_filter_and_not_a_partition(db):
     """The claim `REVIEW_STATUS_WHERE`'s comment makes, asserted rather than restated: a
-    review can sit under two endings (partial AND holding a finding) or under only the one that says it finished
-    (finished, posted a finding, holds nothing: `done`, none of the four older ones) — so nothing may treat the
-    endings' counts as parts of the window's whole."""
+    finished review that posted nothing sits under two endings (`clean` and `done`), whatever it held back, and one that
+    posted sits under `done` alone — so nothing may treat the endings' counts as parts of the window's whole."""
     _install(db, A)
-    _review(db, "np-both", A, partial=True)
-    _finding(db, "np-both", published=False, claim="a claim a manager could publish")
+    _review(db, "np-both", A)
+    _finding(db, "np-both", published=False)
     _review(db, "np-none", A)
     _finding(db, "np-none", published=True)
 
     under = {st: _table_ids(db, A, 30, status=st) for st in records.REVIEW_STATUSES}
     assert _table_ids(db, A, 30) == {"np-both", "np-none"}, "positive control: both are in the window"
-    assert [st for st, ids in under.items() if "np-both" in ids] == ["partial", "held"]
+    assert [st for st, ids in under.items() if "np-both" in ids] == ["clean", "done"]
     assert [st for st, ids in under.items() if "np-none" in ids] == ["done"]
 
 
 # ---- review_counts_by_status: a count per ending --------------------------------------------
 
 def test_the_ending_counts_add_up_to_the_windows_reviews_when_each_review_has_one_ending(db):
-    """Every review seeded here has exactly ONE ending, so the counts must add up to the
+    """Every review has exactly ONE of the four endings `one_each` names, so those counts must add up to the
     window's reviews as `metrics.totals` counts them — and each must equal what the table
     shows under that ending's filter. The rows that must not be counted are all PARTIAL, so a
     lifted installation clause or window shows up as a `partial` count the totals do not have."""
@@ -123,26 +116,25 @@ def test_the_ending_counts_add_up_to_the_windows_reviews_when_each_review_has_on
     _review(db, "rc-run", A, pr=1, completed=False)
     _review(db, "rc-part", A, pr=2, partial=True)
     _review(db, "rc-clean", A, pr=3)
-    # Held back with its text already gone: nothing a manager could publish, so NOT `held`.
-    _finding(db, "rc-clean", published=False, claim=None, fp="rc-c1")
-    _review(db, "rc-held", A, pr=4)
-    _finding(db, "rc-held", published=True, fp="rc-h1")        # it posted, so it is not `clean`
-    _finding(db, "rc-held", published=False, claim="a claim a manager could publish", fp="rc-h2")
+    _finding(db, "rc-clean", published=False, fp="rc-c1")       # held back, so nothing was posted: `clean`
+    _review(db, "rc-posted", A, pr=4)
+    _finding(db, "rc-posted", published=True, fp="rc-h1")      # it posted, so it is not `clean`
+    _finding(db, "rc-posted", published=False, fp="rc-h2")
     _review(db, "rc-web", A, repo="acme/web", pr=5, partial=True)
     _review(db, "rc-other-installation", B, pr=6, partial=True)
     _review(db, "rc-outside-the-window", A, pr=7, partial=True, days_ago=40)
-    # ENDED WITHOUT RUNNING (`records.settle`): `stopped`, and none of the four older endings.
+    # ENDED WITHOUT RUNNING (`records.settle`): `stopped`, and no other ending.
     _review(db, "rc-stop", A, pr=8, completed=False)
     records.settle(db, "rc-stop", "timed_out")
 
     counts = records.review_counts_by_status(db, A, 30)
     assert tuple(counts) == records.REVIEW_STATUSES
     assert all(n >= 1 for n in counts.values()), f"floor: every ending holds a review here, {counts}"
-    # ONE ENDING EACH AMONG THE OLDER FOUR AND `stopped`; `done` is every finished whole review besides.
-    one_each = ("running", "partial", "clean", "held", "stopped")
+    # `clean` IS NOT AMONG THEM: it is the part of `done` that posted nothing.
+    one_each = ("running", "partial", "done", "stopped")
     assert sum(counts[st] for st in one_each) == metrics.totals(db, installation_id=A, days=30)["reviews"]
     assert counts.everything == metrics.totals(db, installation_id=A, days=30)["reviews"]
-    assert counts["done"] == counts["clean"] + counts["held"], "here every finished whole review is clean or held"
+    assert (counts["done"], counts["clean"]) == (2, 1), "one of the two finished whole reviews posted a finding"
     for status, n in counts.items():
         assert n == _table_count(db, A, 30, status=status), status
 
@@ -327,29 +319,6 @@ def test_the_fleet_table_counts_comments_on_both_sides_and_every_installation_in
             assert (up, down) == (sum(s[0] for s in scanned), sum(s[1] for s in scanned)), lens
     # The published ROWS in the window are one more than the comments: the re-review's row.
     assert metrics.totals(db, days=30)["published"] - rows_before - sum(r[1] for r in rows) == 1
-
-
-# ---- search_reviews: the `held` column ------------------------------------------------------
-
-def test_a_search_hit_says_held_by_the_reviews_tabs_own_predicate(db):
-    repo = "e2-search/held"                             # a repository only this test writes
-    _install(db, A)
-    _review(db, "sh-held", A, repo=repo, pr=11)
-    _finding(db, "sh-held", published=False, claim="a claim a manager could publish", fp="sh-1")
-    _review(db, "sh-text-gone", A, repo=repo, pr=12)
-    _finding(db, "sh-text-gone", published=False, claim=None, fp="sh-2")
-    _review(db, "sh-posted", A, repo=repo, pr=13)
-    _finding(db, "sh-posted", published=True, claim="already on the pull request", fp="sh-3")
-    _review(db, "sh-nothing-found", A, repo=repo, pr=14)
-
-    expected = {"sh-held": True, "sh-text-gone": False, "sh-posted": False, "sh-nothing-found": False}
-    for scope in ([A], None):                                # the customer's scope, the operator's
-        rows = metrics.search_reviews(db, scope, repo)
-        # ELEVEN SINCE the charge that stood before `held` left (cleanup 8d of the own-key program): `held` is still the last.
-        assert all(len(row) == 11 for row in rows), "`held` is APPENDED; the ten before it keep their places"
-        assert {row[1]: row[10] for row in rows} == expected, scope
-    assert {rid for rid, held in expected.items() if held} == _table_ids(db, A, 30, status="held"), (
-        "a search hit's `held` and the Reviews tab's `held` filter select one set")
 
 
 # ---- github.pull_title: the pull request's title --------------------------------------------
@@ -643,24 +612,3 @@ def test_the_short_timeout_reaches_the_socket_and_every_other_call_keeps_the_lon
         ("https://api.github.com/repos/acme/api/pulls/7", "Bearer ghu_person", github.PULL_TITLE_TIMEOUT_S),
         ("https://api.github.com/user", "Bearer ghu_person", github.TIMEOUT_S),
     ]
-
-
-def test_a_refuted_finding_does_not_make_a_review_held(proto):
-    """`HELD_FINDING_WHERE` and the `held` ending are one set: a refuted finding a review still holds the text of does not
-    make it held, and the same row not refuted does. The review the plant lands on holds nothing else first: its other
-    waiting findings' text is forgotten, as the purge forgets it (`records.forget_held_text` wipes by age, so it cannot be
-    aimed at one review). Moved here from İncelemeler's page tests when that page left (2026-12-11); the row's own held
-    count was the page's, and left with it."""
-    rid = proto.db.execute("SELECT review_id FROM reviews WHERE installation_id = %s ORDER BY created_at DESC LIMIT 1",
-                           (ACME,)).fetchone()[0]
-    proto.db.execute("UPDATE findings SET claim = NULL, failure_scenario = NULL, fix = NULL "
-                     "WHERE review_id = %s AND NOT published", (rid,))
-
-    def held() -> set:
-        where, args = records.reviews_where(ACME, 30, status="held")
-        return {r[0] for r in proto.db.execute("SELECT r.review_id FROM reviews r " + where, args)}
-    assert rid not in held(), "fixture: the review holds nothing with its text"
-    assert proto_seed._plant_a_refuted_held_finding(proto.db, ACME)[0] == rid, "fixture: the plant lands on the newest review"
-    assert rid not in held()
-    proto.db.execute("UPDATE findings SET held_by = 'duplicate' WHERE review_id = %s AND fingerprint = 'pf-9001'", (rid,))
-    assert rid in held(), "positive control: the same row, not refuted, makes the review held"

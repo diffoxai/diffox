@@ -11,37 +11,23 @@ observe, configure — and every finding stays where it is delivered. The neares
 comparison writes the same line into its own product record: *"The app is the control
 surface, never the delivery surface."*
 
-NO OAUTH IN THIS ROUND, DELIBERATELY. A customer login means sessions, a callback, state
-and cookies: the largest new piece in the whole idea, and a new attack surface on a box
-that today accepts nothing but a signed webhook. The customer VIEW is built now and
-rendered under the operator's own credentials, so the operator can see exactly what a
-customer would. When a second reader arrives a login goes in FRONT of the same page and
-nothing built here is thrown away.
-
 WHAT GUARDS IT, and why two things rather than one:
 
-- **Basic auth** on every route, compared with `compare_digest`. It is what a browser
-  can hold without this module growing a session.
-- **The token again, in the form**, on every write. A browser attaches stored
-  credentials to a cross-site form submission, so Basic auth ALONE would let any page
-  anywhere blocklist a paying customer with one hidden form. The field is knowable only
-  to the page that rendered it, which is the page that already authenticated.
+- **The operator's GitHub session** on every route: the console's own sign-in, by a person whose GitHub id
+  `DIFFOX_OPERATORS` names. There is no password: a shared secret names nobody, so a change made with it could not be
+  told from anybody else's, and whoever held a copy of it could open the page.
+- **A token in the form**, on every write. A browser attaches the session cookie to a cross-site form submission, so
+  the cookie ALONE would let any page anywhere blocklist an account with one hidden form. The token is knowable only
+  to the page that rendered it, which is the page that already authenticated (`login.form_token`).
 """
 from __future__ import annotations
 
-import base64
 import datetime as dt
-import binascii
-import hashlib
-import hmac
 import html
-import itertools
 import re
 import secrets
 import sys
-import threading
-import time
-from collections import Counter, deque
+from collections import Counter
 from typing import Any, Callable, ContextManager, Mapping, NamedTuple, Optional
 from urllib.parse import parse_qsl, quote, urlencode
 
@@ -55,7 +41,7 @@ from starlette.concurrency import run_in_threadpool
 # AND THE CUSTOMER'S WORD FOR A STORED SEVERITY, beside the shield that draws the same word (task
 # 8b): it was defined here, where `records` and `metrics` — which count by it — could not reach it.
 from diffox.comment import i18n
-from diffox.comment.badges import (AGENTS, BLOCKING, SUGGESTION, agent_of, lost_reading, named_list,
+from diffox.comment.badges import (AGENTS, SUGGESTION, agent_of, lost_reading, named_list,
                                    review_has_agents, severity_word)
 from diffox.comment.badges import category_word as badge_category_word
 from diffox.service.bill import Bill
@@ -64,7 +50,7 @@ from diffox.service.bill import Bill
 from diffox.service.console_reviews import ReviewRow, settled_word
 from diffox.service.db import connect as default_connect
 from diffox.service.records import (AUTO_PAUSE_AFTER_REVIEWED_COMMITS,
-                                    approve, findings_for,
+                                    approve, finding_outcomes,
                                     held_back, payments_for, release_waiting, review_ending, review_for,
                                     runs_in_window)
 from diffox.service.records import STATUSES
@@ -72,18 +58,14 @@ from diffox.service import records as _records
 from diffox.service.settings import Settings, mapped_arm
 from diffox.service import (account_menu, admin_account, admin_audit, admin_crashes, admin_customers, admin_feedback,
                             admin_growth, admin_models, admin_overview, admin_queue, admin_reviews,
-                            admin_search, admin_traffic, console_reviews, console_settings, crash_reports, delivery_words,
-                            hold_words, flash, fmt, growth, kit, language, metrics, posted, preferences, products,
+                            admin_search, admin_traffic, console_settings, crash_reports, delivery_words,
+                            flash, fmt, growth, kit, language, metrics, posted, preferences, products,
                             reconcile, site_plugin, traffic_page, ui)
 from diffox.service import queue as _queue
 from diffox.service import states as _states
 from diffox.service.language import tx
 from diffox.look.labels import is_unit_label
 
-#: 🔴 THE BROWSER SHOWS THIS, so it is the shipped name and not the internal one. It read
-#: `vipuna` until 2026-08-31 — the App had been renamed a day earlier and the password
-#: box went on naming the old product to every operator who opened it.
-_REALM = 'Basic realm="diffox"'
 
 
 #: 🔴 THE SET IS IMPORTED AND NOT RETYPED. `records.STATUSES` is what the rest of the
@@ -246,51 +228,31 @@ PREFERENCES = "/admin/preferences"
 class _Identity:
     """Who is at the door, and the token their forms must carry.
 
-    TWO DOORS, ONE GUARD. The password (Basic auth) is the break-glass door: it needs no
-    GitHub and no session, and its forms carry a token derived from the password. The
-    GitHub door is the operator as a person: a console session whose GitHub id is in
-    `Settings.operator_ids`,
-    and its forms carry the session-derived `login.form_token` — the console's own CSRF
-    argument, because a browser attaches the session cookie to a cross-site form and the
-    token is what that form cannot carry. Every write compares against THIS identity's
-    token, so the two doors cannot vouch for each other's forms.
+    The operator is a person: a console session whose GitHub id is in `Settings.operator_ids`. Their forms carry the
+    session-derived `login.form_token` — the console's own CSRF argument, because a browser attaches the session cookie
+    to a cross-site form and the token is what that form cannot carry.
     """
 
-    __slots__ = ("who", "note", "form_token", "sign_out", "github_user_id")
+    __slots__ = ("who", "form_token", "github_user_id")
 
-    def __init__(self, who: str, note: str, form_token: str, sign_out: Optional[str] = None,
-                 github_user_id: Optional[int] = None):
-        self.who, self.note, self.form_token, self.sign_out = who, note, form_token, sign_out
-        # THE STABLE HALF, kept for `actions`. The GitHub door had it in hand and dropped it,
-        # keeping only the login — which can be renamed, and an audit trail keyed on a
-        # renamable name hands one person's history to whoever takes the name next. The
-        # password door has none, and that absence IS the door: see `_actor`.
-        self.github_user_id = github_user_id
+    def __init__(self, who: str, form_token: str, github_user_id: int):
+        # THE ID IS THE STABLE HALF, kept for `actions`: a login can be renamed, and an audit trail keyed on a
+        # renamable name hands one person's history to whoever takes the name next.
+        self.who, self.form_token, self.github_user_id = who, form_token, github_user_id
 
     def actor(self) -> dict:
-        """This identity as an `actions` row's three actor columns.
-
-        🔴 THE DOOR IS TOLD BY THE ID, NOT BY THE NAME. The password door is built as
-        `_Identity("admin", ...)`, and a check on `who == "admin"` would file a GitHub user
-        whose login really is `admin` as the unnamed password — erasing exactly the person
-        the table exists to name. Only the GitHub door carries a `github_user_id`.
-        """
-        if self.github_user_id is None:
-            return {"actor_kind": "operator", "actor_login": None, "actor_github_id": None}
+        """This identity as an `actions` row's three actor columns. A row written before the shared password was removed
+        may name nobody; one written here always names the person."""
         return {"actor_kind": "operator", "actor_login": self.who,
                 "actor_github_id": int(self.github_user_id)}
 
 
-def _page(title: str, body: str, base: str = "", *, who: "Optional[_Identity]", nav: list, status_code: int = 200,
-          install_url: Optional[str] = None, next_path: str = "/admin", q: str = "",
+def _page(title: str, body: str, base: str = "", *, who: _Identity, nav: list, status_code: int = 200,
+          install_url: Optional[str] = None, q: str = "",
           said: "Optional[flash.Flash]" = None, site_pages: frozenset[str] = frozenset()) -> HTMLResponse:
-    """The operator's page in the frame (`ui.page`), with the account menu of the door it came through.
-
-    THE DOOR IS TOLD BY THE ID, NOT BY THE NAME (`_Identity.actor` says why). The GitHub door — an identity
-    carrying a `github_user_id` — gets a GitHub identity's menu: the way back to its own accounts, the install row
-    when there is a link, Yetki ticked on the operator surface, the personal preferences and the sign-out. Every
-    other identity is the password's holder, who has no GitHub identity, and gets `account_menu.password_door`:
-    the six languages back to `next_path`, Yardım, Yasal and diffox.ai, and nothing else.
+    """The operator's page in the frame (`ui.page`), with the operator's account menu: the way back to their own
+    accounts, the install row when there is a link, Yetki ticked on the operator surface, the personal preferences and
+    the sign-out.
 
     `q` IS WHAT THE FRAME'S SEARCH BOX SAYS (the phone drawer's): the query on the search page, as the console's box
     does, and nothing on every other page.
@@ -300,24 +262,18 @@ def _page(title: str, body: str, base: str = "", *, who: "Optional[_Identity]", 
     `site_pages` ARE THE SITE'S PAGES THE MENU MAY LINK (`site_plugin.menu_pages`): Yardım and Yasal's rows are drawn for
     the pages this server's site serves and for no other, so a server with no site links none.
 
-    REMEMBERED FOR THE NEXT SIGN-IN, for the GitHub door alone: this browser last wore the operator's hat. A local
-    import, like every other `login` name this module uses: `login` imports `_base` from here, so the top of the
-    file cannot. Called by the `_shell` closure `mount_panel` builds, and by nothing else.
+    REMEMBERED FOR THE NEXT SIGN-IN: this browser last wore the operator's hat. A local import, like every other `login`
+    name this module uses: `login` imports `_base` from here, so the top of the file cannot. Called by the `_shell`
+    closure `mount_panel` builds, and by nothing else.
     """
-    github_door = who is not None and who.github_user_id is not None
-    if github_door:
-        menu = account_menu.build(base=base, login=who.who, accounts=[], current_id=None, install_url=install_url,
-                                  operator=True, surface="admin", prefs_href=f"{base}{PREFERENCES}",
-                                  site_pages=site_pages)
-    else:
-        menu = account_menu.password_door(base=base, next_path=next_path, site_pages=site_pages)
+    from diffox.service.login import remember_hat  # noqa: PLC0415
+
+    menu = account_menu.build(base=base, login=who.who, accounts=[], current_id=None, install_url=install_url,
+                              operator=True, surface="admin", prefs_href=f"{base}{PREFERENCES}", site_pages=site_pages)
     response = ui.page(title, body, base=base, section="admin", home="/admin", status_code=status_code, nav=nav,
                        menu=menu, search={"action": f"{base}/admin/search", "keep": {}, "q": q},
                        flash=flash.render(said) if said else "")
-    if github_door:
-        from diffox.service.login import remember_hat  # noqa: PLC0415
-
-        remember_hat(response, "admin")
+    remember_hat(response, "admin")
     return response
 
 
@@ -381,161 +337,6 @@ def _base(request: Request) -> str:
     return (request.headers.get("x-forwarded-prefix") or "").rstrip("/")
 
 
-def _presented(request: Request) -> Optional[str]:
-    """The password out of an `Authorization: Basic` header, or `None`.
-
-    Every malformed shape answers `None` — no header, another scheme, base64 that is not
-    base64, bytes that are not UTF-8, a value with no colon. A parser that raised here
-    would turn a stray request into a 500 on the same process the webhook runs in.
-    """
-    header = request.headers.get("authorization") or ""
-    scheme, _, encoded = header.partition(" ")
-    if scheme.lower() != "basic" or not encoded:
-        return None
-    try:
-        decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
-    except (binascii.Error, ValueError, UnicodeDecodeError):
-        return None
-    _, sep, password = decoded.partition(":")
-    return password if sep else None
-
-
-def _authenticate(presented: str, token: str) -> bool:
-    """Whether `presented` is the operator's password: the door's ONE comparison, and `_PasswordBrake.judge` is its only
-    caller, under the brake's lock.
-
-    `compare_digest` and not `==`: the comparison is against a secret, and the obvious
-    operator returns as soon as two bytes differ.
-
-    ON BYTES, NOT ON `str`: `compare_digest` raises `TypeError` for a `str` holding any non-ASCII character, so a
-    guess of "şifre" was a 500 the brake never counted — and an operator password with one such character could never be typed.
-    """
-    return secrets.compare_digest(presented.encode("utf-8"), token.encode("utf-8"))
-
-
-#: THE PASSWORD DOOR'S BRAKE (the rule for limits: usage limits are generous and the customer may tighten
-#: them, the fraud and attack doors are the strict ones). This door was the one attack door with no limit: every guess was
-#: compared, as fast as a client could send it. Now the miss that brings the count inside `PASSWORD_MISS_WINDOW_S` to
-#: `PASSWORD_MISSES_BEFORE_CLOSE` closes the PASSWORD door for `PASSWORD_DOOR_CLOSED_S`, and while it is closed no password is
-#: compared at all — not even the right one, or a guess could still learn it. The GitHub door stays open throughout.
-PASSWORD_MISSES_BEFORE_CLOSE = 10
-PASSWORD_MISS_WINDOW_S = 600
-PASSWORD_DOOR_CLOSED_S = 600
-
-
-#: What `_PasswordBrake.judge` answers: the right password, a wrong one, the wrong one that closed the door, or nothing compared.
-RIGHT, WRONG, CLOSING, CLOSED = "right", "wrong", "closing", "closed"
-
-
-class Verdict(NamedTuple):
-    """One judgement at the door: `word` is one of the four above, and `wait` the seconds until the door opens again — read in
-    the SAME locked step as the word, for `CLOSING` and `CLOSED` (a second read could find the door just reopened and
-    answer a closed door with the password prompt)."""
-
-    word: str
-    wait: "int | None" = None
-
-
-class _PasswordBrake:
-    """The count of wrong passwords at the door, and whether it is closed.
-
-    ONE COUNT FOR THE DOOR, NOT ONE PER ADDRESS: every request reaches this process through the proxy in front of it, so the peer
-    address is the proxy's for everybody, and a per-address count would be this count under a name that promised more. So a
-    stranger can keep the password door shut by guessing, and the GitHub door is the operator's way in meanwhile.
-
-    A WRONG PASSWORD COUNTS ONCE PER WINDOW: a browser sends the credential it holds with every request, so a stale
-    one in the operator's own browser would otherwise close the door in a few page loads while the session door let them in. A
-    guesser sends a new password each time, so this costs a guesser nothing. What is kept is a keyed digest, never the password,
-    under a salt this process draws and never writes down, and it is forgotten with the window.
-
-    THE CHECK, THE COMPARISON AND THE COUNT ARE ONE STEP under one lock: with the open check and the count apart, a
-    burst of concurrent guesses on the thread pool could all pass an open door before the tenth miss was counted.
-
-    IN THIS PROCESS'S MEMORY: the service runs one uvicorn process (`serve.py`), and a restart forgets the count, which only ever
-    opens the door early.
-
-    `clock` ANSWERS SECONDS, AND BY DEFAULT IT IS `time.monotonic`: a wall clock stepped back would keep the door shut
-    far past `PASSWORD_DOOR_CLOSED_S`, and stepped forward would open it early. Only a test hands in another (`_brake_for`)."""
-
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
-        self._clock = clock
-        self._lock = threading.Lock()
-        self._salt = secrets.token_bytes(16)
-        self._misses: "deque[tuple[float, bytes]]" = deque()
-        self._seen: set[bytes] = set()
-        self._closed_until: Optional[float] = None
-
-    def _still_closed(self, now: float) -> bool:
-        if self._closed_until is not None and now < self._closed_until:
-            return True
-        self._closed_until = None
-        return False
-
-    def _wait(self, now: float) -> int:
-        return max(1, int(self._closed_until - now + 0.999))
-
-    def closed_for(self) -> "int | None":
-        """Seconds until the door opens again (at least 1), or `None` when it is open."""
-        with self._lock:
-            now = self._clock()
-            return self._wait(now) if self._still_closed(now) else None
-
-    def judge(self, presented: str, token: str) -> Verdict:
-        """`presented` at the door: `CLOSED` when the door is shut (nothing is compared), `RIGHT` for the operator's password
-        (the misses before it are forgotten), `WRONG` for a miss, and `CLOSING` for the miss that closed the door — the last two
-        with the seconds to wait."""
-        with self._lock:
-            now = self._clock()
-            if self._still_closed(now):
-                return Verdict(CLOSED, self._wait(now))
-            if _authenticate(presented, token):
-                self._misses.clear()
-                self._seen.clear()
-                return Verdict(RIGHT)
-            while self._misses and self._misses[0][0] <= now - PASSWORD_MISS_WINDOW_S:
-                self._seen.discard(self._misses.popleft()[1])
-            key = hmac.new(self._salt, presented.encode("utf-8"), hashlib.sha256).digest()
-            if key in self._seen:
-                return Verdict(WRONG)
-            self._misses.append((now, key))
-            self._seen.add(key)
-            if len(self._misses) < PASSWORD_MISSES_BEFORE_CLOSE:
-                return Verdict(WRONG)
-            self._misses.clear()
-            self._seen.clear()
-            self._closed_until = now + PASSWORD_DOOR_CLOSED_S
-            return Verdict(CLOSING, self._wait(now))
-
-
-def _brake_for(now: Optional[Callable[[], dt.datetime]]) -> _PasswordBrake:
-    """The brake a mounted panel uses: on `time.monotonic`, unless a test handed the panel its own clock — then on that one, so a
-    test can move the door's time the way it moves the page's."""
-    return _PasswordBrake() if now is None else _PasswordBrake(lambda: now().timestamp())
-
-
-def _closed(seconds: int) -> Response:
-    """429 with nothing in it and how long to wait. No `WWW-Authenticate`: this is not a request for a password."""
-    return Response(status_code=429, headers={"Retry-After": str(seconds)})
-
-
-def _refused() -> Response:
-    """401 with nothing in it.
-
-    THE BODY IS EMPTY ON PURPOSE. A refusal that renders the page it is refusing has
-    refused nothing, and `WWW-Authenticate` is what makes a browser ask rather than show
-    a blank screen.
-    """
-    return Response(status_code=401, headers={"WWW-Authenticate": _REALM})
-
-
-def admin_form_token(admin_token: str) -> str:
-    """What the password door's forms carry: derived from the password, not the password.
-    One-way, so a page, a saved copy or a proxy log yields nothing that opens `/admin`;
-    `_writable` compares what a form sent to this and never to the password."""
-    return hmac.new(admin_token.encode("utf-8"), b"diffox-admin-form",
-                    hashlib.sha256).hexdigest()
-
-
 def _read_ledger(conn, name: str, reads: Callable[[], Any]) -> "tuple[Any, Optional[str]]":
     """Run `reads` — a page's reads of the call ledger — under one savepoint, `(its result, None)`; or `(None, the error's name)`
     when the ledger could not be read.
@@ -565,15 +366,12 @@ def mount_panel(
     now: Optional[Callable[[], dt.datetime]] = None,
     install_url: "Optional[str | Callable[[], Optional[str]]]" = None,
 ) -> None:
-    """Mount the control surface — or nothing at all, when no password is configured.
+    """Mount the control surface — or nothing at all, when no operator is named or nobody could sign in.
 
-    🔴 THE EARLY RETURN IS THE SECURITY PROPERTY. Without `admin_token` the routes do not
-    exist, so an unconfigured deployment — the DEFAULT one — answers 404 instead of
-    advertising a surface. A page that appears whenever nobody set a password is the
-    shape of every accidental exposure there has ever been, and `Settings` reads the
-    variable through `_usable`, so a blank one is absent too. The GitHub door
-    (`_Identity`) opens BESIDE the password, never instead of it: a deployment with
-    operator ids and no password still mounts nothing.
+    🔴 THE EARLY RETURN IS THE SECURITY PROPERTY. Without `operator_ids`, or without the three sign-in secrets
+    (`login.sign_in_available`), the routes do not exist, so an unconfigured deployment — the DEFAULT one — answers 404
+    instead of advertising a surface. A page that appears whenever nobody was named is the shape of every accidental
+    exposure there has ever been, and `Settings` reads each variable through `_usable`, so a blank one is absent too.
 
     `now`, THE SAME SEAM `mount_login` ALREADY CARRIES (found 2026-09-16,
     coordinator review): the GitHub door's session read used to call `current_session`
@@ -587,92 +385,48 @@ def mount_panel(
     threaded its own `now` into the identical `current_session` call; this mount had no seam
     to thread one through at all.
     """
-    token = settings.admin_token
-    if not token:
+    from diffox.service.login import sign_in_available  # noqa: PLC0415 — `login` imports `_base` from here
+
+    if not settings.operator_ids or not sign_in_available(settings):
         return
 
     opener = connect if connect is not None else (lambda: default_connect(settings))
     clock = now if now is not None else (lambda: dt.datetime.now(dt.timezone.utc))
-    brake = _brake_for(now)
 
-    def _by_session(request: Request) -> "Optional[_Identity | RedirectResponse]":
-        """The GitHub door: a valid console session whose GitHub id is an operator's — or
-        where a browser without one goes instead: the sign-in when it has no session at
-        all, its own console when the session is somebody else's.
+    def _guard(request: Request) -> "Response | _Identity":
+        """The operator behind this request, or the response that ends it instead. One database read, on a connection
+        the request would open anyway.
 
-        Reached only when no password was presented, and only when the deployment names
-        operators AND has the sign-in secrets — `form_token` needs the session secret.
-        One database read, on a connection the request would open anyway.
+        NO SESSION GOES TO THE SIGN-IN and comes back to the page it asked for (`login.asked_for`). It hangs off the
+        predicate that mounted this panel, which is also what mounts `/login`, so it is never sent to a 404.
 
-        NO SESSION IS THE CONSOLE'S ANSWER, NOT THE PASSWORD'S (2026-10-12). An operator
-        who signs in with GitHub has no password to type, and a session that ran out used
-        to leave them at the browser's own username-and-password box. They go to the
-        sign-in instead and come back to the page they asked for (`login.asked_for`). It
-        hangs off the predicate two lines down, which is also what mounts `/login`: a
-        deployment without this door keeps the prompt rather than being sent to a 404.
+        SOMEBODY ELSE'S SESSION GOES TO THE CONSOLE, NOT ROUND THE SIGN-IN. GitHub would hand the same person back, so
+        that redirect is a loop — and the person most likely to stand here IS the operator, on their other account. The
+        console says whose session this is and carries the sign-out, and it shows that session nothing of this panel.
 
-        SOMEBODY ELSE'S SESSION GOES TO THE CONSOLE, NOT ROUND THE SIGN-IN. GitHub would
-        hand the same person back, so that redirect is a loop; and the password prompt it
-        used to get is no better an answer for them than for the operator — the person
-        most likely to stand here IS the operator, on their other account. The console
-        says whose session this is and carries the sign-out. It is mounted by the same
-        predicate as `/login`, and it shows that session nothing of this panel.
-
-        `None` IS STILL THE REFUSAL, for a request that brought an `Authorization` header:
-        that one is at the password door with the wrong password, whoever its cookie
-        belongs to, and a browser asks again only when it is challenged again.
+        AN `Authorization` HEADER IS NOT READ: nothing a request carries in one opens this panel.
         """
         # IMPORTED HERE: `login` imports this module's `_base`, so the module-level
         # import would be a cycle. The names are the console's own.
         from diffox.service.login import (SESSION_COOKIE, asked_for,  # noqa: PLC0415
-                                          current_session, form_token, is_operator,
-                                          login_url, sign_in_available)
-        if not settings.operator_ids or not sign_in_available(settings):
-            return None
+                                          current_session, form_token, is_operator, login_url)
         session = None
         if request.cookies.get(SESSION_COOKIE):
             with opener() as conn:
                 session = current_session(request, conn, now=clock())
-        if session is not None and is_operator(settings, session.github_user_id):
-            return _Identity(session.login, language.t("shell.operator_via_github"),
-                             form_token(settings.session_secret, session.token_id_hash),
-                             sign_out=f"{_base(request)}/logout",
-                             github_user_id=session.github_user_id)
-        if request.headers.get("authorization"):
-            return None
         if session is None:
             return RedirectResponse(login_url(_base(request), asked_for(request)), status_code=302)
-        return RedirectResponse(f"{_base(request)}/console", status_code=302)
-
-    def _guard(request: Request) -> "Response | _Identity":
-        """Who is at the door, or the response that ends the request instead. The password
-        first — it needs no database — then the session. What a request with neither gets
-        is `_by_session`'s to say: the sign-in or the console where there is one to send
-        a browser to, and the browser's password prompt everywhere else, exactly as
-        before."""
-        # A PASSWORD IS COMPARED ONLY WHILE THE DOOR IS OPEN, and only a request that brought one is judged at all: the session
-        # door's visitors bring none (`_PasswordBrake`). A closed door still lets the session door answer below, so the operator's
-        # GitHub sign-in opens the page whatever a guesser has done to the password door.
-        presented = _presented(request)
-        verdict = brake.judge(presented, token) if presented is not None else None
-        if verdict is not None and verdict.word == RIGHT:
-            return _Identity("admin", language.t("shell.basic_auth"), admin_form_token(token))
-        if verdict is not None and verdict.word == CLOSING:
-            print(f"diffox: the admin password door is closed for {PASSWORD_DOOR_CLOSED_S} s after "
-                  f"{PASSWORD_MISSES_BEFORE_CLOSE} wrong passwords; the GitHub door stays open", file=sys.stderr)
-        who = _by_session(request)
-        if who is not None:
-            return who
-        return _closed(verdict.wait) if verdict is not None and verdict.wait is not None else _refused()
+        if not is_operator(settings, session.github_user_id):
+            return RedirectResponse(f"{_base(request)}/console", status_code=302)
+        return _Identity(session.login, form_token(settings.session_secret, session.token_id_hash),
+                         session.github_user_id)
 
     def _writable(request: Request, form_token_sent: Optional[str]) -> "Response | _Identity":
         """Both halves, in the order that leaks least: who, then whether this page asked.
 
-        The 403 is DISTINCT from the 401 above. A missing form token is not a failure to
+        The 403 is DISTINCT from the redirect above. A missing form token is not a failure to
         authenticate — the operator did authenticate, in a request their browser sent on
-        somebody else's behalf. The token is THIS identity's: the password door's forms
-        carry a token derived from the password, the session door's carry the session's
-        token, and neither is accepted at the other.
+        somebody else's behalf. The token is THIS session's.
         """
         who = _guard(request)
         if isinstance(who, Response):
@@ -688,8 +442,7 @@ def mount_panel(
     def _shell(request: Request, who: _Identity, title: str, body: str, *, current: str, days: int = 30,
                status_code: int = 200, conn=None, account: Optional[str] = None, value: Optional[str] = None,
                said: "Optional[flash.Flash]" = None, attention: Any = _UNREAD) -> HTMLResponse:
-        """Every operator page in the frame: the sidebar (`_nav`), the menu of the door `who` came through, and the
-        page's own address as where the password door's language rows come back to. `_page`'s only caller.
+        """Every operator page in the frame: the sidebar (`_nav`), the operator's menu. `_page`'s only caller.
 
         THE SIDEBAR'S TWO COUNTS ARE READ HERE, FOR EVERY PAGE — Müşteriler's (`records.waiting_installations`) and İş
         kuyruğu's (`_attention_or_none`, under a savepoint of its own) — so no page can draw the sidebar without them;
@@ -704,7 +457,6 @@ def mount_panel(
         read with the `account` and `value` the page hands in. `switched` never: an operator page stands in no
         customer's account."""
         base = _base(request)
-        here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         if conn is None:
             with opener() as own:
                 waiting = _records.waiting_installations(own)
@@ -716,7 +468,7 @@ def mount_panel(
         if said is None and key != "switched":
             said = flash.message(key, account=account, value=value, operator=True)
         return _page(title, body, base, who=who, nav=_nav(base, current, waiting, days, attention),
-                     status_code=status_code, install_url=resolve_install(), next_path=here,
+                     status_code=status_code, install_url=resolve_install(),
                      q=(request.query_params.get("q") or "") if current == "search" else "",
                      said=said if said is not None and said.kind == "toast" else None,
                      site_pages=site_plugin.menu_pages(app))
@@ -1795,9 +1547,9 @@ def mount_panel(
 
     @app.get("/admin/i/{installation_id}/r/{review_id}", response_class=HTMLResponse)
     def _review_page(request: Request, installation_id: int, review_id: str):
-        """İnceleme, one review, as the operator reads it (premium panels S4, Task 14; `operator_review`): the console's page
-        with what only the operator reads. EVERYTHING IS READ ON ONE CONNECTION and the shell is drawn on it (`conn=conn`);
-        the pull request's title is never asked of GitHub (D1). An id this installation holds no review under is a 404."""
+        """İnceleme, one review, as the operator reads it (`operator_review`): how it ran, and how many findings, never one of
+        them. EVERYTHING IS READ ON ONE CONNECTION and the shell is drawn on it (`conn=conn`); the pull request's title is
+        never asked of GitHub (D1). An id this installation holds no review under is a 404."""
         who = _guard(request)
         if isinstance(who, Response):
             return who
@@ -1806,8 +1558,7 @@ def mount_panel(
             review = review_for(conn, installation_id, review_id)
             if review is None:
                 return Response(status_code=404)
-            rows = findings_for(conn, review_id)
-            body = operator_review(review, rows, here=here, now=clock())
+            body = operator_review(review, finding_outcomes(conn, review_id), here=here, now=clock())
             return _shell(request, who, f"diffox · {review[1]} · #{int(review[2])}", body, current="installations",
                           conn=conn)
 
@@ -1835,14 +1586,13 @@ def mount_panel(
         if isinstance(who, Response):
             return who
         # 🔴 AUTH RUNS FIRST, LIKE EVERY OTHER CHECK IN THIS HANDLER. This refusal used to
-        # sit ABOVE `_writable`, so an anonymous POST — no Authorization header, no session
-        # cookie — carrying `privacy=x` answered a bare 400 instead of the 401-with-
-        # challenge every other request to this admin-only route gets: proof the field
+        # sit ABOVE `_writable`, so an anonymous POST — no session cookie — carrying `privacy=x` answered
+        # a bare 400 instead of the redirect to the sign-in every other request to this admin-only route gets: proof the field
         # exists, handed out before the caller proved who they are. Every other validation
         # in this handler (the caps below, the unknown-key drops) already ran after
         # `_writable`; this was the one exception, found by review.
         # `test_the_panel_offers_no_privacy_control_and_refuses_one_in_a_post` now pins an
-        # anonymous POST at 401, not 400, so the order cannot regress silently again.
+        # anonymous POST at the sign-in, not 400, so the order cannot regress silently again.
         #
         # NORMALISED ONCE, so the gate right below and the two loops further down all read
         # the SAME set — CLAUDE.md: a gate and the value it selects must search the same
@@ -2528,15 +2278,12 @@ STATE_WORDS = delivery_words.STATE_WORDS
 
 def _ending_look(ending: str, *, settled: Any, published: int, found: int, agents: bool) -> tuple:
     """`(word, tone)`: one review's ending in the customer's own words, for the case `records.review_ending`
-    resolved. ONE TABLE FOR BOTH REVIEW PAGES' Durum (`_review_state`): the operator's page drew it as its bar's first pill
-    (`review_bar`) until premium panels S4, Task 14 drew that page through `console_reviews.detail` too, so a review is not
-    called one thing on one page and another on the other. It had a third reader, the customer's Reviews tab row, until
-    premium panels S2 drew that list through `console_reviews`.
+    resolved, as the review page's Durum says it (`_review_state`).
 
     NEVER THE RAW KEY for a settled review (`settled_word`'s own contract: a customer does not read
-    `timed_out` anywhere). THE LAST CASE IS THE ONE NO CHIP SELECTS — everything found was published and
-    nothing is still held. That is not "clean", which requires NOTHING published, so it gets words of its own
-    rather than a borrowed tag that would mislead a reader who filtered by it.
+    `timed_out` anywhere). THE LAST CASE IS THE ONE NO CHIP SELECTS — something was published. That is not "clean",
+    which requires NOTHING published, so it gets words of its own rather than a borrowed tag that would mislead a reader
+    who filtered by it.
 
     `agents` IS THE REVIEW'S OWN (`badges.review_has_agents` of its record): a review with no agents that lost what it was
     reading finished with FILES that could not be read, never with "an agent dead"."""
@@ -2546,8 +2293,6 @@ def _ending_look(ending: str, *, settled: Any, published: int, found: int, agent
         return tx("still running"), "fox"
     if ending == "partial":
         return (tx("finished with an agent dead") if agents else tx("finished with files that could not be read")), "warn"
-    if ending == "held":
-        return tx("holding something back"), "dim"
     if ending == "clean":
         return tx("nothing posted"), "dim"
     return tx("posted {shown} of {found}", shown=ui.number(published), found=ui.number(found)), "dim"
@@ -2773,15 +2518,14 @@ def _review_notice(review, *, agents: bool) -> str:
     return kit.notice("warn", _e(tx("Part of the review could not be completed")))
 
 
-def _review_state(review, rows, *, agents: bool) -> str:
-    """A review's Durum on both review pages (moved here from `console` in premium panels S4, Task 14), in today's words — the
-    Reviews list's own word for how it ENDED (`_ending_look`, the one table: settled, still running, finished with files
+def _review_state(review, outcomes, *, agents: bool) -> str:
+    """A review's Durum on its page, in today's words — the Reviews list's own word for how it ENDED (`_ending_look`, the one table: settled, still running, finished with files
     that could not be read or with an agent dead) and "completed" otherwise — then merged or closed without merging when
     the pull request's close was stamped."""
     completed, partial, settled = review[7], review[8], review[9]
-    found, shown = _tally(rows)
-    ending = review_ending(settled=settled, completed=completed, partial=partial, held=_kept(rows), published=shown)
-    state = (_ending_look(ending, settled=settled, published=shown, found=found, agents=agents)[0]
+    shown = sum(1 for f in outcomes if _records.shown_on_pr(f.published, f.held_by))
+    ending = review_ending(settled=settled, completed=completed, partial=partial, published=shown)
+    state = (_ending_look(ending, settled=settled, published=shown, found=len(outcomes), agents=agents)[0]
              if ending in ("settled", "running", "partial") else tx("completed"))
     merged_at = review[14] if len(review) > 14 else None
     closed_at = review[15] if len(review) > 15 else None
@@ -2794,14 +2538,12 @@ def _review_state(review, rows, *, agents: bool) -> str:
 
 def _not_shown_why(held_by: Any, severity: Any = None) -> str:
     """Why a finding was not shown, in the OPERATOR'S words (`_why`, every reason its own), and a finding of a round that
-    stood down (`hold_words.STOOD_DOWN`, the mark itself, which `console_reviews.not_shown` hands on as it is) in the
-    words its pill wears (`_stood_down_words`) — never "reason not recorded", which `held_sentence` answers for a value it
-    does not know. The words the operator's review page counts its reasons by and says each finding's reason in (premium
-    panels S4, Task 14)."""
-    return _stood_down_words() if held_by == hold_words.STOOD_DOWN else _why(held_by, severity)
+    stood down (`records.STOOD_DOWN`) in words of its own — never "reason not recorded", which `held_sentence` answers for a
+    value it does not know. The words the operator's review page counts its reasons by."""
+    return tx("stood down · the ultra review stands") if held_by == _records.STOOD_DOWN else _why(held_by, severity)
 
 
-def _after_review(review, findings: list, *, now: Any) -> list:
+def _after_review(review, outcomes: list, *, now: Any) -> list:
     """"İncelemeden sonra" for one review, `(label, value markup)` rows: what became of the pull request against when the
     review finished — merged (A MERGE BEFORE THE REVIEW'S END is a review the author never waited for, and says so in the
     warning tone), closed without merging, or still open: two NULLs read open, and the operator knows a close that never
@@ -2824,7 +2566,7 @@ def _after_review(review, findings: list, *, now: Any) -> list:
     rows = [(tx("Pull request"), merge)]
     # "OF N SHOWN": a finding this service kept off the pull request after the engine published it (`declined`, a quiet
     # agent's, a round that stood down) was shown nowhere (`records.shown_on_pr`).
-    judged = [f for f in findings
+    judged = [f for f in outcomes
               if _records.shown_on_pr(f.published, f.held_by) and f.at_merge in ("changed", "unchanged")]
     if judged:
         rows.append((tx("Addressed"), tx("<b>{a}</b> of {j} shown addressed before the merge",
@@ -2840,35 +2582,19 @@ def _after_review(review, findings: list, *, now: Any) -> list:
     return rows
 
 
-def operator_review(review, rows, *, here: str, now: Any) -> str:
-    """İnceleme as the operator reads it (premium panels S4, Task 14; map-customer-a D8): THE CONSOLE'S PAGE
-    (`console_reviews.detail`) under `admin_reviews.REVIEW_ROUTE`, from a `records.review_for` row and its `findings_for`
-    rows, with what only the operator reads after its lists (`admin_reviews.sections`).
+def operator_review(review, outcomes, *, here: str, now: Any) -> str:
+    """İnceleme as the operator reads it (`admin_reviews.review_page`), from a `records.review_for` row and what became of its
+    findings (`records.finding_outcomes`): HOW THE REVIEW RAN, AND NO FINDING — the customer's findings are read in the
+    console and on the pull request, and the rows handed here carry neither their text nor their place.
 
-    IT ASKS FOR THE HELD HALF (`show_held=True`): the customer's page draws only what reached the pull request (2026-11-01), and
-    the operator reads what diffox found and kept off it, with the text where it is still kept. The console's page is the same
-    function with the flag off, so neither can lose the other's sections without a test failing
-    (`test_the_review_page_keeps_the_held_half_with_the_operator.py`).
-
-    WHAT IT KEEPS OF THE CONSOLE'S: the meta row — the review's PRODUCT, never a book's key (D26) — the four metrics, the
-    findings posted and the HELD ONES WITH THEIR TEXT, which the operator reads and never posts (no "PR'a yaz": the page is
-    nobody's manager), the proposals not shown and the review's details. WHAT IT SAYS ITS OWN WAY: each finding carries a
-    second muted line of what its row records (`admin_reviews.finding_facts`: §6.2, none may go); the heading is
-    "repo · #PR" (D1: the panel never asks GitHub for a title); the way back is the account's list; Durum carries the key a
-    settled review stored on its tooltip; the meta row ends with the review's id; a finding is named by its agent
-    (`lens_name`), where the console names no agent; why a finding was not shown is every reason in its own words
-    (`_not_shown_why`), never the console's three. (Its charge card, "Tahsil edilen" over what the models cost, left with
-    the charge: cleanup 8d of the own-key program.)
-
-    WHAT ONLY THE OPERATOR READS: the agents that did not run, by name with the vendor's reason on each one's tooltip
-    (`admin_reviews.dead_agents`) — drawn only for a review that ran agents and lost one, BY ITS RECORD: the look runs one
-    pass and records no part (`lens_failures=[]`, its writer's), and a lite review records only units, whose loss is its
-    files, which the page's notice names (`_review_notice`) — and a stage of the review that died, in words; then the bill's
-    stages in `Bill.STAGES` order and what came after the review (`_after_review`). Why each finding was not shown is the
-    details' tally, one row a reason (`admin_reviews.tally_by_reason`). Bekletilen's (i), which speaks to the customer, is
-    not drawn; the engine's severity rides on each class pill's tooltip."""
+    WHAT AN OPERATOR ANSWERS "MY REVIEW DID NOT WORK" WITH stays: the agents that did not run, by name with the vendor's reason
+    on each one's tooltip (`admin_reviews.dead_agents`) — drawn only for a review that ran agents and lost one, BY ITS RECORD:
+    the look runs one pass and records no part (`lens_failures=[]`, its writer's), and a lite review records only units,
+    whose loss is its files, which the page's notice names (`_review_notice`) — and a stage of the review that died, in
+    words; then the bill's stages in `Bill.STAGES` order and what came after the review (`_after_review`). Why each finding
+    was not shown is the details' tally, one row a reason (`admin_reviews.tally_by_reason`). Durum carries the key a settled
+    review stored on its tooltip."""
     agents = review_has_agents(review_funnel(review))
-    findings = [_finding(row) for row in rows]
     settled = review[9]
     stages, closed_early, resettled = _stages_of(review)
     entries = [(name, stages[name] if isinstance(stages[name], dict) else {}) for name in Bill.STAGES
@@ -2878,86 +2604,24 @@ def operator_review(review, rows, *, here: str, now: Any) -> str:
     extra = admin_reviews.sections(
         dead=admin_reviews.dead_agents(review[13]), stages=bill, total=review[5],
         recorded=bool(bill), closed_early=bool(closed_early), resettled=bool(resettled),
-        after=_after_review(review, findings, now=now))
+        after=_after_review(review, outcomes, now=now))
     details, advice = _review_details(review, agents=agents)
-    return console_reviews.detail(
-        review=review, rows=findings, title=None, here=here, now=now, manager=False, publish=lambda _seq: "",
-        details=details, advice=advice, notice=_review_notice(review, agents=agents),
-        ending=_review_state(review, rows, agents=agents),
-        duration=ui.duration(review[6]) if review[6] is not None else "", word=lens_name,
-        verdict=_shown_verdict(findings), reader_note="",
+    return admin_reviews.review_page(
+        review=review, outcomes=outcomes, here=here, now=now, details=details, advice=advice,
+        notice=_review_notice(review, agents=agents), ending=_review_state(review, outcomes, agents=agents),
+        status_tip="" if settled is None else str(settled),
+        duration=ui.duration(review[6]) if review[6] is not None else "",
         nothing_found=(tx("The agents proposed nothing for this review.") if agents
                        else tx("Nothing was found in this review.")),
-        route=admin_reviews.REVIEW_ROUTE, back=(language.t("nav.reviews"), f"{here}?tab=reviews"),
-        show_held=True, reason=_not_shown_why,
-        tally=lambda held: admin_reviews.tally_by_reason(held, why=_not_shown_why),
-        extra=extra,
-        empty_action="", status_tip="" if settled is None else str(settled),
-        meta_more=((tx("Review ID"), _e(review[0])),), held_info=False, severity_tip=lambda f: str(f.severity or ""),
-        facts=lambda f: admin_reviews.finding_facts(f, category_said=_category_said, word=lens_name, why=_not_shown_why))
-
-
-class _Finding(NamedTuple):
-    """One `records.findings_for` row, by name. The columns after `down` were appended over time,
-    so a row built by hand before they existed still reads — each as `None`, `has_text` as `False`
-    — the way the review page's readers used to read them one index at a time."""
-    fingerprint: Any
-    file: Any
-    line: Any
-    end: Any
-    category: Any
-    lens: Any
-    severity: Any
-    evidence: Any
-    confidence: Any
-    published: Any
-    comment_id: Any
-    up: Any
-    down: Any
-    at_merge: Any = None
-    fix_offered: Any = None
-    fix_refused: Any = None
-    held_by: Any = None
-    seq: Any = None
-    has_text: Any = False
-    claim: Any = None
-    scenario: Any = None
-    fix: Any = None
-
-
-def _finding(row) -> _Finding:
-    """`row` by name: the one place a findings row's column order is written down (fix round 1, M1 —
-    both readers of one review used to unpack all twenty-two columns by hand)."""
-    finding = _Finding(*row[:22])
-    return finding._replace(has_text=bool(finding.has_text))
-
-
-def _tally(rows) -> tuple:
-    """`(found, shown)`: how many findings a review's rows carry, and how many of them the gate let
-    through — the one count its head, its stage card, its legend and its ladder all draw.
-
-    `shown` IS WHAT REACHED THE PULL REQUEST (`records.shown_on_pr`), so a finding this service kept off it after the engine
-    published it (`declined`, a quiet agent's, a round that stood down) is not in it: every count this feeds is labelled
-    "shown" or "published" on a page that lists the published findings beside it (the coordinator's ruling, 2026-10-21 —
-    `findings.published` stays the engine's; `found` is what the engine proposed)."""
-    return len(rows), sum(1 for f in map(_finding, rows) if _records.shown_on_pr(f.published, f.held_by))
+        why=_not_shown_why, extra=extra)
 
 
 def comment_lang() -> str:
     """The panel's language as a code the COMMENT's tables have — the one a word of the comment's (`i18n.t`) is asked in —
-    or English where the panel speaks one those tables do not. ONE DERIVATION: the settings roster read it by hand, and so
-    does every page that names a lite category (`lens_name`)."""
+    or English where the panel speaks one those tables do not. ONE DERIVATION: every page that names
+    a lite category reads it here (`_category_said`)."""
     said = language.current()
     return said if said in i18n.TABLES else "en"
-
-
-def lens_name(lens: Any) -> str:
-    """The name a customer's page gives the agent behind `lens` — or, for a lite finding, its category — in THE PAGE'S
-    LANGUAGE. `badges.agent_of`'s name, and nothing else of its own: an agent's name is a brand and stays itself, while a
-    category is a word of ours (`badges.category_word`) and a Turkish reader is told "güvenlik" where the badge on the pull
-    request says it, never "security". `None` reads `—`, as an empty lens does (`agent_of("")`): `str(None)` is the word "None",
-    which is a lens nobody named and would be printed as one."""
-    return agent_of("" if lens is None else str(lens), comment_lang())[0]
 
 
 def category_word(name: Any) -> str:
@@ -2984,11 +2648,9 @@ def category_word(name: Any) -> str:
 
 def _category_said(category: str) -> str:
     """A category as Kategoriler names it: a lite category in the PAGE'S language (`badges.category_word`, the one place
-    a category becomes a word, asked in `comment_lang()` as `lens_name` asks it — `None` there is the comment
-    renderer's language, which put a Turkish word in an English sentence), and `metrics`' own `uncategorised` in the
-    reader's (`category_word`) — which alone would print a lite key such as `reliability` raw. ONE READING for the console's
-    Kategoriler and the operator's line under a finding (moved here from `console` in premium panels S4, Task 14's
-    review, which `panel` cannot import)."""
+    a category becomes a word, asked in `comment_lang()` — `None` there is the comment renderer's language, which put a
+    Turkish word in an English sentence), and `metrics`' own `uncategorised` in the reader's (`category_word`) — which alone
+    would print a lite key such as `reliability` raw. Depolar's foot names its category by it (`admin_account.repo_facts`)."""
     return badge_category_word(category, comment_lang()) or category_word(category)
 
 
@@ -3007,48 +2669,11 @@ def review_flag(review) -> str:
     return ""
 
 
-def _kept(rows) -> int:
-    """How many of a review's findings are STILL HELD, WITH TEXT, AND CAN BE POSTED: unpublished, their
-    claim not wiped yet, and not refuted — `records.HELD_FINDING_WHERE`'s predicate over rows already
-    read (its refutation half is `records.offered_for_publishing`), the count the `held` chip selects a
-    review by. The review page's pill, its cards and its summary all read this one; a refuted finding's
-    kept text is read on the page and never counted as waiting (the review of premium panels S2's
-    Tasks 7–9)."""
-    return sum(1 for f in map(_finding, rows)
-               if not f.published and f.has_text and _records.offered_for_publishing(f.held_by))
-
-
 def review_funnel(review) -> Any:
     """A `review_for` row's funnel (`review[21]`), or `None` for a row built before the column was read — THE RECORD every
     review-scoped surface of a page asks whether its review ran agents (`badges.review_has_agents`) and which files its dead
     units held (`badges.lost_reading`)."""
     return review[21] if len(review) > 21 else None
-
-
-def _stood_down_words() -> str:
-    """The label both review pages give such a finding: its pill, and its reason row under "Not shown"."""
-    return tx("stood down · the ultra review stands")
-
-
-def _shown_verdict(findings) -> str:
-    """What a COMPLETED review put on the pull request, in one sentence (HTML): how many of the shown
-    findings are critical, or that none is, or that nothing reached it.
-
-    THE CUSTOMER'S WORD FOR THE ENGINE'S SEVERITY (`severity_word`), the same one each finding wears on
-    both review pages — so the sentence and the rows under it cannot disagree. ONE BUILD: the operator's
-    stage card and the customer's "Published findings" card both read it. A FINDING THIS SERVICE KEPT OFF THE PULL REQUEST
-    after the engine published it (`declined`, a quiet agent's, a round that stood down) reached none and is not counted:
-    the filter is `console_reviews.posted` (`records.shown_on_pr`), the one the customer's route reads, so the two pages
-    say one number for one review."""
-    shown = console_reviews.posted(findings)
-    blocking = sum(1 for f in shown if severity_word(f.severity) == BLOCKING)
-    if blocking:
-        return tx("<b>{n} critical</b> — worth a read before merging.", n=blocking)
-    if len(shown) == 1:
-        return tx("<b>1 finding</b> shown, none critical.")
-    if shown:
-        return tx("<b>{n} findings</b> shown, none critical.", n=len(shown))
-    return tx("<b>Clean</b> — nothing reached the pull request.")
 
 
 def held_sentence(held_by: Any, severity: Any = None) -> str:
@@ -3091,24 +2716,6 @@ def held_sentence(held_by: Any, severity: Any = None) -> str:
     if text == "budget":
         return tx("held back · kept the review short")
     return tx("held back · reason not recorded")
-
-
-def _by_file(rows) -> list:
-    """The rows in the order a reader meets them: grouped by file, shown first.
-
-    ONE HEADER PER FILE (2026-09-06): the rows arrive shown-first (`records.findings_for`), so
-    a file with a shown and a held finding used to appear twice, once in each half. Files keep
-    the order of their first row (the files with something shown lead) and the sort is stable,
-    so inside a file the shown rows still come first."""
-    first_seen: dict = {}
-    for row in rows:
-        first_seen.setdefault(row[1], len(first_seen))
-    return sorted(rows, key=lambda r: first_seen[r[1]])
-
-
-def _files(rows) -> list:
-    """`[(file, rows)]`: a review's findings, one entry per file they name, in `_by_file`'s order."""
-    return [(file, list(group)) for file, group in itertools.groupby(_by_file(rows), key=lambda row: row[1])]
 
 
 def _why(held_by: Any, severity: Any = None) -> str:

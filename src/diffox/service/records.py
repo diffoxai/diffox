@@ -965,10 +965,9 @@ def record_reader_language(conn: Any, review_id: str, payload: dict[str, Any]) -
     be read is exactly the run whose funnel is worth having.
 
     COUNTS ONLY, AND THE CALLER IS WHERE THAT IS ENFORCED — but the reason belongs here,
-    beside the write: `forget_held_text` purges a held finding's TEXT after
-    `HELD_TEXT_DAYS`, and a translation copied into this column would be a second copy of
-    that text with no purge reaching it. An observability fix must not quietly outlive a
-    retention promise.
+    beside the write: a finding's text is stored nowhere (`_FINDING_COLUMNS`), and a
+    translation copied into this column would store it, with no purge reaching it. An
+    observability fix must not quietly become a store of customers' findings.
 
     DOES NOT COMMIT and does not stamp `completed`, for the reasons `complete` gives: the
     caller owns the transaction, and this function is not what makes a review finished.
@@ -3232,9 +3231,8 @@ _FINDING_COLUMNS = (
     # THE PROBABILITY THE PUBLISH RULE DECIDED BY (`Finding.selection_p`), NULL where no selector ran.
     "select_p",
     "contributing_lenses", "trace_stages", "published",
-    # THE TEXT, FOR A HELD FINDING ONLY — see the column's note in `schema.sql`. A
-    # published finding's three fields are written as NULL: its words are on GitHub.
-    "claim", "failure_scenario", "fix",
+    # NO TEXT, OF ANY FINDING: `claim`, `failure_scenario` and `fix` are not named here. A published finding's words are on
+    # GitHub; a held one's are kept nowhere (their columns' note in `schema.sql`).
     # WHY A HELD FINDING WAS HELD (one of `HELD_REASONS`), from `held_reason`
     # — what the console's Findings page and review page say for the row. NULL for a
     # published finding; the service's own holds later write theirs (`DECLINED`, `STOOD_DOWN`)
@@ -3244,9 +3242,8 @@ _FINDING_COLUMNS = (
 
 #: What kept a finding off the pull request, read off the steps the corridor stamped
 #: (`held_reason`). `refuted`: a second check withdrew the claim — the corridor's verdict, or the
-#: repository check's confirmed refutation (a failed `REPO_CHECK` step) — so the console never offers it
-#: for publishing (`offered_for_publishing`); every other reason
-#: means the finding stands and a gate only kept it off, so it is offered.
+#: repository check's confirmed refutation (a failed `REPO_CHECK` step); every other reason means the finding stands and a
+#: gate only kept it off.
 #:
 #: - `duplicate` — it lost to a near-duplicate: a `-dedup` id, or a failed `DEDUP`,
 #:   `CLAIM_OVERLAP` or `JUDGE_DEDUP` step;
@@ -3273,19 +3270,6 @@ HELD_REASONS = ("budget", "confidence", "floor", "sensitivity", "duplicate", "re
 
 #: The steps whose failure means the finding lost an election to a near-duplicate.
 _DUPLICATE_STAGES = frozenset({"DEDUP", "CLAIM_OVERLAP", "JUDGE_DEDUP"})
-
-
-def offered_for_publishing(held_by: Any) -> bool:
-    """May the console offer this held finding for publishing? Everything but a refutation.
-
-    🔴 THE RULE WAS WRITTEN AND NEVER KEPT: the note above said a refuted claim is never
-    published on request, while both pages drew "Publish" under every held row with text and
-    the route posted whatever it was asked to — so a manager could put, under the App's name,
-    a claim the product's own verifier took back. The rule has one half left, this one, which the
-    operator's pages read (`NOT_REFUTED` is its SQL spelling); `test_publish_held_finding.py` holds it
-    to a table written by hand rather than to its own output.
-    """
-    return held_by != "refuted"
 
 
 def held_reason(row: dict) -> Optional[str]:
@@ -3359,13 +3343,6 @@ def held_reason(row: dict) -> Optional[str]:
             and is_below_the_bar(steps[-1].get("reason"))):
         return "confidence"
     return "budget"
-
-#: How long a held finding's text is kept so it can still be published from the console.
-#: Thirty days, which the console states to the customer (a review's "Kept text" box, the
-#: overview, the publishing floor's help); the privacy page named the same span until it
-#: was cut to a short form that names none.
-#: `forget_held_text` is the purge, on the reconcile timer.
-HELD_TEXT_DAYS = 30
 
 
 def _anchor_quote_sha(anchor: dict) -> Optional[str]:
@@ -3464,46 +3441,22 @@ def finding_row(row: dict, *, review_id: str) -> tuple:
             for step in trace if isinstance(step, dict)
         ]),
         bool(row["published"]) if "published" in row else False,
-        *_held_text(finding, published=bool(row["published"]) if "published" in row else False),
         held_reason(row),
     )
 
 
-def _held_text(finding: dict, *, published: bool) -> tuple:
-    """`(claim, failure_scenario, fix)` for a finding the gate held back; three `None`s
-    for a published one. The split is the whole privacy argument: what is on the pull
-    request is not kept here, what is not on the pull request is kept for thirty days so
-    the customer can put it there."""
-    if published:
-        return (None, None, None)
-    return tuple((finding[name] if isinstance(finding.get(name), str) and finding[name].strip() else None)
-                 for name in ("claim", "failure_scenario", "fix"))
+def forget_held_text(conn: Any) -> int:
+    """Wipe every finding text still stored, whatever its age; how many rows were wiped.
 
+    NOTHING WRITES ONE ANY MORE (`_FINDING_COLUMNS`). What is left was written by a version before 2026-12-23, which kept a
+    held finding's words for thirty days so that a reader could publish it later. ON THE RECONCILE TIMER, hourly, and not a
+    statement of the migration: a rollback writes texts again, and the first hour after the way back wipes those too. It goes
+    with the three columns (`schema.sql` says when).
 
-def forget_held_text(conn: Any, *, days: int = HELD_TEXT_DAYS) -> int:
-    """Wipe the text of held findings older than `days`; how many rows were wiped.
-
-    ON THE RECONCILE TIMER, hourly, so the thirty days the console states are
-    thirty days and not "until the next release". Keyed on the REVIEW's `created_at`,
-    which is when the text was written.
-
-    🔴 IT REACHES EVERY FIELD THE WRITER WRITES, WHICH `f.claim IS NOT NULL` DID NOT.
-    `_held_text` keeps each of the three on its own test, so a finding whose `claim` is
-    blank and whose `fix` is not lands as `(NULL, NULL, '…')` — and a purge selecting on
-    `claim` alone left that prose on disk for good, past the thirty days the console
-    states. AN OPEN SHAPE WITH NO MEMBER, on a reading of 2026-09-07 over 138 stored
-    capture files: 0 of 31,804 findings carry a blank claim, and the
-    schema requires `claim` while setting no `minLength`. It is closed anyway because the
-    cost of being wrong is one-directional — a promise to the customer, and one predicate.
-
-    NOT EVERY READER OF THESE COLUMNS IS WRONG TO ASK `claim IS NOT NULL`, so none was
-    widened to match: a reader of held findings answers what has text to be shown. This one is different because its subject is bytes on disk rather than what
-    can be shown."""
+    EACH COLUMN IS ASKED: the older writer kept each of the three on its own test, so a row can carry a `fix` and no `claim`."""
     return conn.execute(
-        "UPDATE findings f SET claim = NULL, failure_scenario = NULL, fix = NULL "
-        "FROM reviews r WHERE r.review_id = f.review_id "
-        "AND num_nonnulls(f.claim, f.failure_scenario, f.fix) > 0 "
-        "AND r.created_at < now() - make_interval(days => %s)", (int(days),)).rowcount
+        "UPDATE findings SET claim = NULL, failure_scenario = NULL, fix = NULL "
+        "WHERE num_nonnulls(claim, failure_scenario, fix) > 0").rowcount
 
 
 def _severity_sql(word: str) -> str:
@@ -3583,14 +3536,8 @@ def _like(text: str) -> str:
     return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-#: THE ONE ROW PUBLISHING REFUSED, as SQL over `findings f`: "still held" (`HELD_FINDING_WHERE`, below) reads it, so a refuted finding is offered and counted nowhere a publish was ever
-#: possible from.
-NOT_REFUTED = "f.held_by IS DISTINCT FROM 'refuted'"
-
-
-#: The endings a reader filters the reviews by, as SQL over `reviews r`. `held` is the one
-#: that answers the console's own question — which reviews still carry a finding I could
-#: publish — and `clean` is a review that finished, whole, and posted nothing.
+#: The endings a reader filters the reviews by, as SQL over `reviews r`. `clean` is a review
+#: that finished, whole, and posted nothing.
 #:
 #: 🔴 MOVED HERE FROM `console.py` SO THAT ONE DICT CAN HAVE TWO READERS: the console's table
 #: and its CSV, and `review_counts_by_status` below, which counts what each ending holds.
@@ -3598,25 +3545,9 @@ NOT_REFUTED = "f.held_by IS DISTINCT FROM 'refuted'"
 #: here against a console-side dict could only have read a COPY of these strings — and a gate
 #: and the value it selects would have searched two sets the first day one copy was edited.
 #:
-#: NOT A PARTITION: a review can sit under two endings or under none, so the endings' counts
+#: NOT A PARTITION: a finished review that posted nothing sits under `clean` and `done`, so the endings' counts
 #: need not add up to the window's reviews. `test_the_design_e_readers.py`
 #: (`test_an_ending_is_a_filter_and_not_a_partition`) seeds both cases.
-#:
-#: 🔴 THE ONE DEFINITION OF "STILL HELD, WITH TEXT" (task 7 fix round 1, I1): a finding
-#: counts for `held` exactly when it is unpublished AND still carries its claim — text
-#: expires (`HELD_TEXT_DAYS`), so an unpublished finding whose claim has been wiped no
-#: longer counts. `REVIEW_STATUS_WHERE["held"]` below and `console.py`'s own per-row
-#: held count (`_REVIEW_COLUMNS`) both read THIS fragment, never retype it: a row's own
-#: tag and the chip that would select it were disagreeing (found 3/published 0 with its
-#: claims wiped still read "held" on the row while the `held` chip had stopped selecting
-#: it) because the row derived its ending from `found - published` instead of this
-#: predicate.
-#:
-#: AND NOT REFUTED (premium panels S2, Task 7): the one row a publish refused left the writable set in
-#: Task 3 and stayed in this one, so a review whose only waiting finding was refuted still read "held" on its row and
-#: under an old `?status=held` bookmark — a review "I could publish from" with nothing to publish.
-#: `test_the_design_e_readers.py` (`test_a_refuted_finding_does_not_make_a_review_held`) holds the two sets one.
-HELD_FINDING_WHERE = f"NOT f.published AND f.claim IS NOT NULL AND {NOT_REFUTED}"
 #: THE ONE DEFINITION OF "SHOWN ON THE PULL REQUEST", as SQL over `findings f`: the engine published the finding AND
 #: nothing marked it afterwards. `published` alone is the ENGINE's word and stays true for a finding this service kept
 #: off the pull request after the engine published it: `DECLINED` (held BEFORE posting, because the same fingerprint was
@@ -3635,15 +3566,14 @@ def shown_on_pr(published: Any, held_by: Any) -> bool:
 
 
 #: `done` and `stopped` are İncelemeler's chips (premium panels S2, Task 7; spec §5.1): a review that finished whole,
-#: and one that ended without running — the settled ones `running` leaves out. `held` and `clean` stay so an old
-#: bookmark still filters; their questions are Bulgular's now (§6.1).
+#: and one that ended without running — the settled ones `running` leaves out. `clean` stays so an old bookmark still
+#: filters; its question is Bulgular's now (§6.1). NO ENDING SAYS "HELD": it meant a finding a reader could still publish,
+#: and no finding's text is kept to publish.
 REVIEW_STATUS_WHERE = {
     "running": " AND NOT r.completed AND r.funnel->>'settled' IS NULL",
     "partial": " AND r.partial",
     "clean": (" AND r.completed AND NOT coalesce(r.partial, false) AND NOT EXISTS "
               "(SELECT 1 FROM findings f WHERE f.review_id = r.review_id AND f.published)"),
-    "held": (f" AND EXISTS (SELECT 1 FROM findings f WHERE f.review_id = r.review_id "
-             f"AND {HELD_FINDING_WHERE})"),
     "done": " AND r.completed AND NOT coalesce(r.partial, false)",
     "stopped": " AND NOT r.completed AND r.funnel->>'settled' IS NOT NULL",
 }
@@ -3665,34 +3595,29 @@ REVIEW_FINDING_WHERE = {
 }
 
 
-def review_ending(*, settled, completed: bool, partial: bool, held, published) -> str:
+def review_ending(*, settled, completed: bool, partial: bool, published) -> str:
     """One review's ending, decided ONCE: `"settled"` -> `"running"` -> `"partial"` ->
-    `"held"` -> `"clean"` -> `""` (something was published and nothing is still held — no
-    chip in `REVIEW_STATUS_WHERE` selects this row, so it gets no ending rather than a
-    borrowed one), in exactly that precedence.
+    `"clean"` -> `""` (something was published, and an ending of its own would say no more
+    than the counts beside it), in exactly that precedence.
 
     FIX ROUND 1, I1: the search page's own pill and the Reviews tab's tag (`console_reviews.ending` since premium panels S4)
-    had drifted onto two ladders that agreed on four cases and disagreed on the fifth —
+    had drifted onto two ladders that disagreed on one case —
     search called a review "clean" on an unconditional `else`, the Reviews tab only when
     NOTHING was published (`REVIEW_STATUS_WHERE["clean"]`'s own predicate). A review with 2
-    found, 1 published and nothing held read "clean" on one page and untagged
+    found and 1 published read "clean" on one page and untagged
     ("posted 1 of 2") on the other, and a search test asserting the wrong one locked the
     disagreement in. Both pages now call this ONE function for "which case is this" and
     keep their own words and tones for it — the discipline `REVIEW_STATUS_WHERE` already
-    gives the SQL half of the same four endings, extended to the Python half every reader
+    gives the SQL half of the same endings, extended to the Python half every reader
     of a review row was re-deriving by hand.
 
-    `held` is truthy exactly when `HELD_FINDING_WHERE` selects a finding on this review (a
-    count or a bool, both work); `published` is the review's published-finding count (or
-    `None`, read the same as `0`)."""
+    `published` is the review's published-finding count (or `None`, read the same as `0`)."""
     if settled:
         return "settled"
     if not completed:
         return "running"
     if partial:
         return "partial"
-    if held:
-        return "held"
     if not published:
         return "clean"
     return ""
@@ -3869,23 +3794,16 @@ REVIEW_COLUMNS = (
     # the column to `'blocking'`, which no writer stores, so the pill never lit on a real review.
     "       (SELECT count(*) FROM findings f WHERE f.review_id = r.review_id "
     f"          AND f.published AND {SEVERITY_WHERE[BLOCKING]}), "
-    # AND HOW MANY ARE STILL HELD, WITH TEXT, at `row[19]` (fix round 1, I1): the SAME
-    # `HELD_FINDING_WHERE` fragment `REVIEW_STATUS_WHERE["held"]` tests, never
-    # retyped — a row derived its own "held" tag from `found - published` instead of this,
-    # so a review whose claims had expired still read "held" on the row after the `held`
-    # chip had stopped selecting it. The customer row's tag now reads this count instead.
-    f"       (SELECT count(*) FROM findings f WHERE f.review_id = r.review_id "
-    f"          AND {HELD_FINDING_WHERE}), "
-    # AND TWO KEYS OF THE REVIEW'S FUNNEL, at `row[20]` — not the whole funnel per row (fix round 1): `units`,
+    # AND TWO KEYS OF THE REVIEW'S FUNNEL, at `row[19]` — not the whole funnel per row (fix round 1): `units`,
     # which says whether it ran lite (`badges.review_has_agents`), and `dead_unit_files`, the FILES a dead lite unit is named by,
     # never the label `usage->'lens_failures'` carries (`badges.lost_reading`). EACH ONLY
     # WHERE THE RECORD HAS IT: the row carries what the record says, and nothing it does not.
     "       CASE WHEN jsonb_typeof(r.funnel) = 'object' THEN (SELECT jsonb_object_agg(e.key, e.value) "
     "            FROM jsonb_each(r.funnel) e WHERE e.key IN ('units', 'dead_unit_files')) END, "
-    # AND WHAT THE CUSTOMER WAS SHOWN, at `row[21]` and `row[22]` (`SHOWN_ON_PR`): the engine's `published` (`row[12]`) stays true
+    # AND WHAT THE CUSTOMER WAS SHOWN, at `row[20]` and `row[21]` (`SHOWN_ON_PR`): the engine's `published` (`row[12]`) stays true
     # for a finding held before posting because an earlier comment on the same fingerprint was 👎'd (`DECLINED`) and for a
     # stood-down one, so the CUSTOMER's Posted figure and Kritik pill read these two instead. A finding 👎'd on THIS pull request
-    # is still shown and still counted. The operator's list reads `row[12]`, `row[18]` and `row[19]`, which are the engine's.
+    # is still shown and still counted. The operator's list reads `row[12]` and `row[18]`, which are the engine's.
     # Appended with no default in `console_reviews.ReviewRow`, so a row one short is refused and never read as 0.
     f"       (SELECT count(*) FROM findings f WHERE f.review_id = r.review_id AND {SHOWN_ON_PR}), "
     f"       (SELECT count(*) FROM findings f WHERE f.review_id = r.review_id AND {SHOWN_ON_PR} "
@@ -5009,7 +4927,7 @@ def _mark_held(conn: Any, review_id: str, marks: dict) -> int:
     NOT COMMIT. The one writer for whatever the SERVICE holds after the engine.
 
     ONLY A PUBLISHED ROW THAT NOBODY HAS MARKED. The hold is handed the engine's published findings and nothing else; an
-    unpublished twin has its own reason (`refuted` is the one `offered_for_publishing` refuses to offer), and a published
+    unpublished twin has its own reason, and a published
     one a hold already marked keeps the first reason, as `record_stood_down` keeps it. A fingerprint is every published,
     unmarked row of it, which is the decision `_hold_declined_before` takes: it drops every diagnostic of a declined
     fingerprint."""
@@ -6165,19 +6083,21 @@ def review_for(conn: Any, installation_id: int, review_id: str, *, scope: Option
         (installation_id, review_id, *among)).fetchone()
 
 
-def findings_for(conn: Any, review_id: str) -> list:
-    """Every finding of a review, published first, then by file and line: what the agents
-    proposed and what the gate let through."""
-    return conn.execute(
-        "SELECT fingerprint, file, line, anchor_end_line, category, lens, severity, "
-        "       evidence_class, confidence, published, comment_id, reaction_up, reaction_down, "
-        # APPENDED, so every reader that unpacked fourteen columns still does.
-        "       at_merge, fix_offered, fix_refused, held_by, "
-        # AND THE ROW'S OWN ID, and whether its text is still here to read.
-        "       seq, (claim IS NOT NULL) AS has_text, "
-        # AND THE TEXT ITSELF, at `row[19:22]` (2026-09-06): the console's review page reads
-        # a held finding to its owner instead of asking them to publish it blind. NULL for
-        # a shown row (the pull request holds it) and after the thirty days.
-        "       claim, failure_scenario, fix "
-        "FROM findings WHERE review_id = %s "
-        "ORDER BY published DESC, file NULLS LAST, line NULLS LAST, seq", (review_id,)).fetchall()
+class FindingOutcome(NamedTuple):
+    """What became of one finding, and nothing of what it says or where it points (`finding_outcomes`)."""
+    severity: Any
+    published: bool
+    held_by: Optional[str]
+    at_merge: Optional[str]
+    reaction_up: Optional[int]
+
+
+def finding_outcomes(conn: Any, review_id: str) -> list[FindingOutcome]:
+    """What became of every finding of a review, for the operator's page to COUNT.
+
+    A CUSTOMER'S FINDINGS ARE THE CUSTOMER'S TO READ: the panel says how many there were and never shows one. So the select
+    names no text (`claim`, `failure_scenario`, `fix`) and no place (`file`, `line`), and a page drawn from it has nothing to
+    leave out."""
+    return [FindingOutcome(*row) for row in conn.execute(
+        "SELECT severity, published, held_by, at_merge, reaction_up FROM findings WHERE review_id = %s ORDER BY seq",
+        (review_id,)).fetchall()]

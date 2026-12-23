@@ -15,9 +15,9 @@ from __future__ import annotations
 import psycopg
 import pytest
 
-from diffox.service import panel, records
+from diffox.service import records
 from tests.service.proto_seed import ACME
-from tests.service.screens import _TOKEN
+from tests.service import operator_door
 from tests.service import proto_fixtures  # noqa: E402
 
 proto, _proto_cast = proto_fixtures.proto, proto_fixtures._proto_cast  # the cast's fixtures, kept out of conftest
@@ -30,8 +30,8 @@ def _weekly(db, iid: int = ACME):
 
 
 def _post_operator(pages, data: dict):
-    """The operator panel's door (Basic auth, its own form token), posting the account's settings."""
-    return pages.doors["admin"].post(f"/admin/i/{ACME}/settings", data={**data, "token": panel.admin_form_token(_TOKEN)},
+    """The operator panel's door (its session's form token), posting the account's settings."""
+    return pages.doors["admin"].post(f"/admin/i/{ACME}/settings", data={**data, "token": operator_door.FORM},
                                      follow_redirects=False)
 
 

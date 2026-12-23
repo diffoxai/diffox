@@ -601,7 +601,7 @@ def page(title: str, body: str, *, base: str = "", section: str = "", home: str 
     THE PHONE'S DRAWER IS THIS SIDEBAR, with a head and a search form of its own (`.drawer-head`,
     `.drawer-search`) in place of the desk's head and Search row; `ui.css` says which a width draws.
 
-    THE MENU IS A STRING THE CALLER BUILT (`account_menu.build` or `password_door`, a `NamedTuple`), and this
+    THE MENU IS A STRING THE CALLER BUILT (`account_menu.build`, a `NamedTuple`), and this
     module never imports that one: the frame places the menu, it does not decide what is in it. The menu element
     stands after the sidebar and before the page, never inside either, so it opens by address on a phone where
     the sidebar is hidden.

@@ -128,4 +128,5 @@ def test_the_operator_sees_the_day_s_breaks_and_opens_them(db):
     page = c.get("/admin/console-errors", headers={**auth, "Accept-Language": "en"}).text
     assert page.index("RangeError") < page.index("TypeError"), "the last seen first"
     assert "crashco" in page and "/a/:id/home" in page and "15e406f5" in page and "is null." in page
-    assert c.get("/admin/console-errors").status_code in (401, 302, 303), "the operator's door"
+    refused = c.get("/admin/console-errors", follow_redirects=False)
+    assert refused.status_code == 302 and refused.headers["location"].startswith("/login?"), "the operator's door"

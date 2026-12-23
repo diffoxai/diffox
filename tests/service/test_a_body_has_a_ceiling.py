@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from diffox.service.app import create_app, every_route  # noqa: E402
 from diffox.service.ceiling import DEFAULT_LIMIT, BodyCeiling  # noqa: E402
 from diffox.service.settings import Settings  # noqa: E402
+from tests.service import operator_door
 
 
 def _app(limit=64):
@@ -178,17 +179,17 @@ def _settings(**over) -> Settings:
 def test_the_ceiling_refuses_AHEAD_OF_a_mounted_non_webhook_route():
     """A body one byte over `DEFAULT_LIMIT` is 413 on an operator's POST — through the
     real application `create_app` builds, not the middleware's own bare `FastAPI()`,
-    and with the panel's password configured so the route is real.
+    and with an operator named so the route is real.
 
     🔴 A ROUTE NOTHING MOUNTED PROVES NOTHING: a 413 on a path nothing ever mounted is
     the SAME pre-routing refusal a request to `/no/such/path` would get. The first
     version of this test made that mistake with Paddle's webhook, and the route it
     later stood on left with the checkout (cleanup 8c of the own-key program). The
-    panel is mounted here (`admin_token`), so `/admin/i/1/status` is a real, mounted,
+    panel is mounted here (`operator_door.SETTINGS`), so `/admin/i/1/status` is a real, mounted,
     non-webhook route that reads its form before it asks who sent it, and the name says
     what a single request against one route can actually prove — not "every route".
     """
-    app = create_app(_settings(admin_token="not-the-real-password"), our_bot_id=909_090, our_mention="@testbot")
+    app = create_app(_settings(**operator_door.SETTINGS), our_bot_id=909_090, our_mention="@testbot")
     client = TestClient(app)
     assert any(getattr(r, "path", "") == "/admin/i/{installation_id}/status" for r in app.routes), "the route is mounted"
 
@@ -202,9 +203,9 @@ def test_the_ceiling_refuses_AHEAD_OF_a_mounted_non_webhook_route():
     # THAT CRASHED 500, which is not "reached the route", it is a different failure
     # hiding behind the same boolean (the sibling test below pins the same two-part
     # shape for `/webhook`) — so the exact code the route gives for an unsigned small
-    # body is what proves the request actually got there: 401, no password and no session.
-    under = client.post("/admin/i/1/status", content=b"{}")
-    assert under.status_code == 401
+    # body is what proves the request actually got there: the redirect to the sign-in, because it brought no session.
+    under = client.post("/admin/i/1/status", content=b"{}", follow_redirects=False)
+    assert (under.status_code, under.headers.get("location")) == (302, "/login")
 
 
 def test_a_CHUNKED_body_over_the_ceiling_is_the_server_s_413_on_the_api_too():

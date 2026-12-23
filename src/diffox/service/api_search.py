@@ -156,7 +156,7 @@ def mount(api: FastAPI, settings: Settings, *, connect: Callable[[], ContextMana
             for iid in {int(row[0]) for row in reviews}:
                 repository_ids.update(records.repository_ids(conn, iid, [row[1] for row in reviews if int(row[0]) == iid]))
         items = []
-        for iid, rid, repo, pr, created, completed, partial, settled, _found, _published, _held in reviews:
+        for iid, rid, repo, pr, created, completed, partial, settled, _found, _published in reviews:
             state, because = state_of(settled, completed, partial)
             items.append({"installation_id": int(iid), "account": logins[int(iid)], "review_id": rid,
                           "repository": _repository(repo, repository_ids[rid] if rid in repository_ids else None),

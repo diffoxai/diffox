@@ -1,7 +1,7 @@
 """The operator panel's two doors, the worlds they are built for, and the screens a person can land on through them.
 
-THE DOORS. The operator panel with Basic auth (`admin`), and the same panel through the operator's GitHub door
-(`admin-github`), each built for a `World` (`doors_for`). The example world (`preview_seed`, English, a fixed clock)
+THE DOORS. The operator panel (`admin`), and the same panel opened by an operator who also has accounts in the
+cast (`admin-own`), each built for a `World` (`doors_for`). The example world (`preview_seed`, English, a fixed clock)
 is the one `test_every_screen_renders` walks; the prototype's world (`proto_seed`'s cast, Turkish, the run's own clock)
 is the one most of this package's page tests open (`shell_rows`). The legal pages are the site's, so their door and
 their two screens stay with `test_every_screen_renders`.
@@ -18,7 +18,6 @@ none of them yet, never `None`, which means a server with no such thing. A world
 """
 from __future__ import annotations
 
-import base64
 import datetime as dt
 import functools
 import os
@@ -35,12 +34,11 @@ from diffox.service import login as login_mod
 from diffox.service import panel as panel_mod
 from diffox.service.app_identity import install_url_for
 from diffox.service.settings import Settings
-from tests.service import diary_seed, palette, proto_seed
+from tests.service import diary_seed, operator_door, palette, proto_seed
 from tests.service.preview_seed import BETA_IID, BETA_LOGIN, IID, LOGIN, PULL_TITLES
 from tests.service.preview_seed import seed as _seed_reviews
 
 _NOW = dt.datetime(2026, 9, 13, 12, 0, tzinfo=dt.timezone.utc)
-_TOKEN = "op-token"
 _WHO = "mina"
 
 #: name -> (door, path, marker). Every served route of the operator panel a person can land on, through both
@@ -107,14 +105,9 @@ SCREENS = {
 #: A SCREEN WHOSE PAGE IS A REFUSAL BY DESIGN answers its own status; none does since the console this server drew left.
 STATUS: dict[str, int] = {}
 
-#: THE FLEET THROUGH THE OPERATOR'S GITHUB DOOR (premium panels S1): the same page as `admin-fleet`, framed with the
-#: account menu a GitHub identity gets — its accounts row, the permission section and the sign-out — where the
-#: password door's menu has none of them.
-SCREENS["admin-fleet-github"] = ("admin-github", "/admin", SCREENS["admin-fleet"][2])
-
-#: What a door exists to put in the FRAME, outside `<main>` (premium panels S1): the operator's GitHub door draws the
-#: account menu with its permission section. The password door's menu carries no group, so it has no entry.
-RAIL = {"admin-github": ('id="account-menu"', 'data-menu-group="permission"')}
+#: What a door exists to put in the FRAME, outside `<main>` (premium panels S1): the operator's account menu with its
+#: permission section.
+RAIL = {"admin": ('id="account-menu"', 'data-menu-group="permission"')}
 
 
 def _connect(conn):
@@ -265,46 +258,19 @@ def _speak(client: TestClient, world: World) -> None:
         client.cookies.set(language.COOKIE, world.lang)
 
 
-def _admin(db, world: World = EXAMPLE) -> TestClient:
-    app = FastAPI()
-    # THE SITE BESIDE THE PANELS (`site_plugin`), as the panels read one: the account menu's Yardım and Yasal, Trafik's posts.
-    site_plugin.record(app, world.site)
-    if world.lang is not None:
-        language.mount_language(app)
-    panel_mod.mount_panel(
-        app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                     admin_token=_TOKEN, arm_repos=world.arm_repos, default_arm=world.default_arm,
-                     ultra_selectable=world.ultra_selectable,
-                     **({} if world.daily_review_cap is None else {"daily_review_cap": world.daily_review_cap})),
-        connect=_connect(db),
-        # THE SAME FIXED INSTANT EVERY OTHER FIGURE ON THIS PAGE IS DATED AGAINST, so nothing on the page drifts with the
-        # real clock between one run of this suite and the next (fix round 1, item 1).
-        now=lambda: world.now, app_public=lambda: world.app_public)
-    client = TestClient(app, raise_server_exceptions=False)
-    client.headers["Authorization"] = "Basic " + base64.b64encode(f"op:{_TOKEN}".encode()).decode()
-    _speak(client, world)
-    return client
-
-
-#: The operator's GitHub door's own session, whose GitHub id is named an operator on this app alone.
-_ADMIN_SESSION = "preview-session-admin"
-
-
-def _admin_github(db, world: World = EXAMPLE, *, install_url: Optional[str] = None,
-                  session: str = _ADMIN_SESSION) -> TestClient:
-    """The operator panel through the GitHub door: the panel and the sign-in on one app, as `create_app`
-    mounts them, with a session whose GitHub id is named an operator, that session's cookie, the world's GitHub and
-    clock, and `install_url` handed to `mount_panel` (`None`: no install row in the menu). `session` names the
-    session's cookie, so a test can open a second door beside the world's own (a session's id is its key)."""
-    who_id = 7
+def _admin(db, world: World = EXAMPLE, *, who: int = operator_door.OPERATOR,
+           session: str = operator_door.SESSION) -> TestClient:
+    """The operator panel, opened by `who`: the panel and the sign-in on one app, as `create_app` mounts them, on the
+    world's GitHub, arms and clock, with that operator's session in the client's cookies. `session` names the session's
+    cookie, so a test can hold two doors at once (a session's id is its key)."""
     # THE DOOR REPLACES ITS OWN SESSION, so one test may open the doors twice: a second insert of one key is a
     # `UniqueViolation`.
     db.execute("DELETE FROM user_sessions WHERE token_id_hash = %s", (login_mod._hash(session),))
-    records.open_session(db, token_id_hash=login_mod._hash(session), github_user_id=who_id, login=_WHO,
+    records.open_session(db, token_id_hash=login_mod._hash(session), github_user_id=who, login=_WHO,
                          token="ghu_tok", expires_at=world.now + dt.timedelta(hours=8))
-    settings = Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1", admin_token=_TOKEN,
-                        github_client_id="Iv1.client", github_client_secret="cs", session_secret="s" * 32,
-                        operator_ids=(who_id,), arm_repos=world.arm_repos, default_arm=world.default_arm,
+    settings = Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
+                        **{**operator_door.SETTINGS, "operator_ids": (who,)},
+                        arm_repos=world.arm_repos, default_arm=world.default_arm,
                         ultra_selectable=world.ultra_selectable,
                         **({} if world.daily_review_cap is None else {"daily_review_cap": world.daily_review_cap}))
     app = FastAPI()
@@ -312,8 +278,10 @@ def _admin_github(db, world: World = EXAMPLE, *, install_url: Optional[str] = No
     site_plugin.record(app, world.site)
     if world.lang is not None:
         language.mount_language(app)
+    # THE SAME FIXED INSTANT EVERY OTHER FIGURE ON THIS PAGE IS DATED AGAINST, so nothing on the page drifts with the
+    # real clock between one run of this suite and the next (fix round 1, item 1).
     panel_mod.mount_panel(app, settings, connect=_connect(db), now=lambda: world.now, app_public=lambda: world.app_public,
-                          install_url=install_url)
+                          install_url=world.install_url)
     login_mod.mount_login(app, settings, connect=_connect(db))
     client = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
     client.cookies.set(login_mod.SESSION_COOKIE, session)
@@ -322,10 +290,10 @@ def _admin_github(db, world: World = EXAMPLE, *, install_url: Optional[str] = No
 
 
 def doors_for(world: World) -> dict[str, Callable[[Any], TestClient]]:
-    """Both doors, built for `world`: the operator panel with its password (`admin`) and the same panel through the
-    GitHub door (`admin-github`, `_admin_github`)."""
+    """Both doors, built for `world`: the operator panel opened by an operator who is nobody in the cast (`admin`), and
+    by one who has accounts there (`admin-own`), which is what the pages that leave the operators' own accounts out read."""
     return {"admin": functools.partial(_admin, world=world),
-            "admin-github": functools.partial(_admin_github, world=world, install_url=world.install_url)}
+            "admin-own": functools.partial(_admin, world=world, who=proto_seed.PERSON_ID, session="preview-session-own")}
 
 
 def path_of(world: World, name: str, screens: Mapping[str, tuple]) -> str:

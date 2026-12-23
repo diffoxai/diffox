@@ -219,8 +219,6 @@ _EN: dict[str, str] = {
     # the shell around every panel page
     "shell.sign_out": "Sign out",
     "shell.via_github": "via GitHub",
-    "shell.operator_via_github": "admin · via GitHub",
-    "shell.basic_auth": "Basic auth",
     "hat.admin": "Admin",
     "hat.admin_note": "all installations",
     "hat.account": "Your account",
@@ -412,8 +410,6 @@ _TR: dict[str, str] = {
     "list.and": "ve",
     "shell.sign_out": "Çıkış yap",
     "shell.via_github": "GitHub ile",
-    "shell.operator_via_github": "admin · GitHub ile",
-    "shell.basic_auth": "Basic auth",
     "hat.admin": "Admin",
     "hat.admin_note": "bütün kurulumlar",
     "hat.account": "Hesabınız",
@@ -598,8 +594,6 @@ _DE: dict[str, str] = {
     "list.and": "und",
     "shell.sign_out": "Abmelden",
     "shell.via_github": "über GitHub",
-    "shell.operator_via_github": "Admin · über GitHub",
-    "shell.basic_auth": "Basic auth",
     "hat.admin": "Admin",
     "hat.admin_note": "alle Installationen",
     "hat.account": "Ihr Konto",
@@ -783,8 +777,6 @@ _FR: dict[str, str] = {
     "list.and": "et",
     "shell.sign_out": "Se déconnecter",
     "shell.via_github": "via GitHub",
-    "shell.operator_via_github": "admin · via GitHub",
-    "shell.basic_auth": "Basic auth",
     "hat.admin": "Admin",
     "hat.admin_note": "toutes les installations",
     "hat.account": "Votre compte",
@@ -972,8 +964,6 @@ _ES: dict[str, str] = {
     "list.and": "y",
     "shell.sign_out": "Cerrar sesión",
     "shell.via_github": "vía GitHub",
-    "shell.operator_via_github": "admin · vía GitHub",
-    "shell.basic_auth": "Basic auth",
     "hat.admin": "Admin",
     "hat.admin_note": "todas las instalaciones",
     "hat.account": "Tu cuenta",
@@ -1160,8 +1150,6 @@ _IT: dict[str, str] = {
     "list.and": "e",
     "shell.sign_out": "Esci",
     "shell.via_github": "via GitHub",
-    "shell.operator_via_github": "admin · via GitHub",
-    "shell.basic_auth": "Basic auth",
     "hat.admin": "Admin",
     "hat.admin_note": "tutte le installazioni",
     "hat.account": "Il tuo account",
@@ -1243,11 +1231,11 @@ _IT: dict[str, str] = {
 #: "blog.topic.diffox": a topic named after the product carries its name, lowercase, in every language.
 #: "Pause" is also the native short control label in German and French.
 SAME_AS_ENGLISH: dict[str, frozenset] = {
-    "tr": frozenset({"blog.title", "blog.topic.diffox", "step5.k", "shell.basic_auth", "hat.admin",
+    "tr": frozenset({"blog.title", "blog.topic.diffox", "step5.k", "hat.admin",
                      # TDK's own short forms for "Mart" and "Mayıs" (R10, Task 8 fix round 1):
                      # the same three letters English abbreviates March and May to.
                      "month.short.3", "month.short.5"}),
-    "de": frozenset({"blog.title", "blog.topic.diffox", "shell.basic_auth", "nav.installation", "nav.reviews", "hat.admin",
+    "de": frozenset({"blog.title", "blog.topic.diffox", "nav.installation", "nav.reviews", "hat.admin",
                      # `strings/de.json` already renders "Repositories" unchanged; the German
                      # plural developers write IS the English word.
                      "view.repos",
@@ -1260,8 +1248,8 @@ SAME_AS_ENGLISH: dict[str, frozenset] = {
                      "month.short.7", "month.short.8", "month.short.9", "month.short.11"}),
     "fr": frozenset({"blog.title", "blog.topic.diffox",
                      # "Documents" is the French word, spelled the same.
-                     "legal.docs", "step5.k", "shell.basic_auth", "shell.via_github",
-                     "nav.installations", "nav.installation", "hat.admin", "shell.operator_via_github",
+                     "legal.docs", "step5.k", "shell.via_github",
+                     "nav.installations", "nav.installation", "hat.admin",
                      # "review" is the word French developers use (2026-09-06), so the menu entry
                      # reads as the English does — on purpose, like the German one.
                      "card.sugg", "nav.reviews",
@@ -1269,13 +1257,13 @@ SAME_AS_ENGLISH: dict[str, frozenset] = {
                      "nav.menu"}),
     "es": frozenset({"blog.title", "blog.topic.diffox",
                      # "Legal" is the Spanish word too.
-                     "legal.eyebrow", "step5.k", "shell.basic_auth", "hat.admin"}),
+                     "legal.eyebrow", "step5.k", "hat.admin"}),
     "it": frozenset({"blog.title", "blog.topic.diffox",
                      # "code review" is the term Italian developers use, as the posts do.
                      "blog.topic.code-review",
                      # "Home" is the word Italian sites use for the home page.
-                     "legal.home", "step5.k", "foot.privacy", "shell.basic_auth", "shell.via_github",
-                     "shell.operator_via_github", "hat.admin", "nav.account",
+                     "legal.home", "step5.k", "foot.privacy", "shell.via_github",
+                     "hat.admin", "nav.account",
                      # "Menu" is the Italian word too.
                      "nav.menu"}),
 }

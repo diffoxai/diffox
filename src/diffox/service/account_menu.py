@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import html
 from typing import NamedTuple, Optional
-from urllib.parse import quote
 
 from diffox.comment.i18n import LANGUAGE_NAMES
 from diffox.service import fmt, language, theme
@@ -376,21 +375,3 @@ def build(*, base: str, login: str, accounts: list[Row], current_id: Optional[in
     foot, rail, phone = _triggers(who=login, account=account, glyph=glyph, low=low, low_said=low_said)
     panel = _panel(login, f"{login} · {language.t('shell.via_github')}", inner)
     return Menu(foot=foot, rail=rail, phone=phone, panel=panel, script=SCRIPT)
-
-
-def password_door(*, base: str, next_path: str, site_pages: "frozenset[str] | set[str]" = frozenset()) -> Menu:
-    """The menu of the operator signed in with the password: no GitHub identity, so no accounts, no permission
-    switch, no personal preferences and no sign-out form — the header "admin · parola ile", the six languages
-    through the language door back to `next_path`, Tema, Yardım ↗, Yasal › and diffox.ai ↗. Nothing else. Yardım
-    and Yasal as `build` draws them, for the `site_pages` the server's site serves."""
-    code = language.current()
-    target = _e(quote(next_path, safe="/"))
-    languages = "".join(
-        f'<a href="{_e(base)}/lang/{lang}?next={target}" data-menu-item="lang" class="mi" lang="{lang}" hreflang="{lang}"'
-        f'{_current(lang == code)}><span class="mi-text">{_e(LANGUAGE_NAMES[lang])}</span></a>'
-        for lang in language.AVAILABLE)
-    inner = (f'<div class="menu-group" data-menu-group="utility"><div class="menu-gh" aria-hidden="true">'
-             f'{_e(language.t("lang.label"))}</div>{languages}{_SEP}{_closing_rows(base, site_pages)}</div>')
-    foot, rail, phone = _triggers(who="admin", account=tx("Operations"), glyph=_fox(), low=False)
-    return Menu(foot=foot, rail=rail, phone=phone, panel=_panel("admin", tx("admin · with the password"), inner),
-                script=SCRIPT)

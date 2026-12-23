@@ -1,10 +1,10 @@
 """WHAT IS LEFT HERE (2026-12-11). The pages this module drew for the customer left with the console this server drew; the
-console is the build `console_files` serves. A review's row, its ending, its pills and its detail, which the operator's
-review pages draw and the API's reviews read. The paragraphs below were written for the pages, and describe what those
-decisions were made for.
+console is the build `console_files` serves. A review's row, its ending and its pills, which the operator's list of reviews
+draws and the API's reviews read. The paragraphs below were written for the pages, and describe what those decisions were
+made for.
 
 The console's reviews and one review: İncelemeler, its list beside its detail (the design of 2026-11-14,
-`Konsol-Incelemeler.dc.html`), the operator's list of an account's reviews, and İnceleme, one review's own page.
+`Konsol-Incelemeler.dc.html`), and the operator's list of an account's reviews.
 
 İNCELEMELER IS `page`: the title row with the repository control, the period control and "CSV indir"; four figures
 (`figures`, the cells the console's pages share with the opening page); and ONE CARD — its first row the tabs Tümü · Kritik
@@ -22,17 +22,11 @@ stored nowhere; its outcome is one of three words (`outcome_tag`), the one funct
 THE OPERATOR'S LIST IS `reviews_page` (premium panels S4, Task 13): its chips, its repository select, "PR ara" and its own row
 (`admin_reviews.review_line`). It was the console's list too until the design of 2026-11-14 split the two.
 
-İNCELEME (Task 12) IS `detail`: one review as the prototype's `konsol-inceleme` draws it — the way back, the pull
-request's title, the meta row with the review's PRODUCT where the prototype names a level (D26), the metrics, the
-findings posted on the pull request (no text: none is kept, D2) and the review's details. WHAT DIFFOX FOUND AND KEPT OFF
-THE PULL REQUEST IS NOT THE CUSTOMER'S TO READ (2026-11-01), so the console draws two cards and one summary row; the held
-cards, the held ones with their text and "PR'a yaz", what was not shown and the details' tally of why (in the console's
-three sentences, `hold_words`, D6) are `show_held=True`'s, which the operator's review page asks for. The operator's
-review page is this page too, through keywords whose defaults draw the console's (S4, Task 14).
+ONE REVIEW'S OWN PAGE IS THE OPERATOR'S ALONE (`admin_reviews.review_page`), and it shows no finding.
 
-A LEAF: it imports `kit`, `fmt`, `language`, `hold_words`, `products`, `console_home` (the shared figure cells),
+A LEAF: it imports `kit`, `fmt`, `language`, `console_home` (the shared figure cells),
 `records`' constants and nothing of `ui`, `console` or `panel` (`test_the_review_row.py` holds it); what a page needs from the panel — an ending's
-words, whether a finding stood down, a lens's name, the verdict sentence, the sheet's writer — arrives as a value or a
+words, a lens's name, the sheet's writer — arrives as a value or a
 callable (Global Constraints, Imports).
 """
 from __future__ import annotations
@@ -44,9 +38,9 @@ import urllib.parse
 from typing import Any, Callable, NamedTuple, Optional
 
 from diffox.comment import badges
-from diffox.service import console_home, fmt, hold_words, kit, language, products
+from diffox.service import console_home, fmt, kit, language
 from diffox.service.language import tx
-from diffox.service.records import HELD_TEXT_DAYS, offered_for_publishing, review_ending, shown_on_pr
+from diffox.service.records import review_ending
 from diffox.service.sprite import use
 
 
@@ -114,8 +108,7 @@ def ending(r: "ReviewRow", *, key_tip: bool = False) -> str:
     BOTH PANELS' ROWS WEAR IT (premium panels S4, Task 13; it was `console._row_ending`): the operator's (`admin_reviews`)
     with `key_tip`, the key `records.settle` stored on the pill's tooltip — the operator greps journals by it — and the
     customer's without, who never reads the key."""
-    case = review_ending(settled=r.settled, completed=r.completed, partial=r.partial, held=r.held_text,
-                         published=r.published)
+    case = review_ending(settled=r.settled, completed=r.completed, partial=r.partial, published=r.published)
     if case == "running":
         return kit.pill(tx("Running"))
     if case == "settled":
@@ -145,7 +138,6 @@ class ReviewRow(NamedTuple):
     charged: Any
     price_version: Optional[str]
     blocking_published: int
-    held_text: int
     funnel: Optional[dict]
     shown: int
     shown_blocking: int
@@ -195,19 +187,13 @@ def customer_csv(rows: list, sheet: Callable[..., str]) -> str:
     """İncelemeler's sheet for a customer: the operator's export with `found` taken out and `published` counting what
     reached the pull request. `rows` are `console._REVIEW_COLUMNS` rows and `sheet` is `panel.reviews_csv`, handed in because
     this module imports nothing of the panel; it is called with `for_customer=True`, which drops the cost. The engine's
-    `published` (`row[12]`) is swapped for `row[21]`, the shown count, before the export draws it, and the `found` column is
+    `published` (`row[12]`) is swapped for `ReviewRow.shown`, the shown count, before the export draws it, and the `found` column is
     cut by its header name afterwards. The loop that writes the lines is the panel's, not a second one."""
-    table = list(csv.reader(io.StringIO(sheet([(*row[:12], row[21], *row[13:]) for row in rows], for_customer=True))))
+    table = list(csv.reader(io.StringIO(sheet([(*row[:12], ReviewRow.of(row).shown, *row[13:]) for row in rows], for_customer=True))))
     found = table[0].index("found")
     out = io.StringIO()
     csv.writer(out).writerows([[cell for at, cell in enumerate(line) if at != found] for line in table])
     return out.getvalue()
-
-
-def posted(rows: list) -> list:
-    """The findings that reached the pull request (`records.shown_on_pr`): the one filter every customer page over a
-    review's findings reads, so the route's verdict and `detail`'s cards count one set."""
-    return [f for f in rows if shown_on_pr(f.published, f.held_by)]
 
 
 def titles_foot(titles: Optional[dict]) -> str:
@@ -333,8 +319,7 @@ def ending_tag(r: ReviewRow) -> str:
     runs, and for one that ended without running the product's own word for how (`settled_word`, in `settled_tone`) — "bakiye
     bitti" says more than one flat word, and `timed_out`, the one that is a failure, says "tamamlanamadı". `""` for a review
     that finished. The case is `records.review_ending`'s, the one decision of a review's ending."""
-    case = review_ending(settled=r.settled, completed=r.completed, partial=r.partial, held=r.held_text,
-                         published=r.published)
+    case = review_ending(settled=r.settled, completed=r.completed, partial=r.partial, published=r.published)
     if case == "running":
         return kit.pill(tx("Being reviewed"), tone="info")
     if case == "settled":
@@ -543,229 +528,3 @@ def page(*, here: str, days: int, rows: list, found: dict, titles: Optional[dict
            f'{kit.e(tx("Download CSV"))}</a>')
     title_row = kit.title_row(kit.h1(language.t("nav.reviews")), actions=select + period + csv)
     return kit.page("konsol-incelemeler", title_row + notice + figures + main + kit.row_links())
-
-
-# --- İnceleme, one review (S2, Task 12) -----------------------------------------------------------------------------
-
-def _merge_said() -> dict:
-    """What the merge check found, in today's words, and the pill's tone: one table for the posted
-    finding's pill and the operator's line under a held one (`merge_word`)."""
-    return {"changed": (tx("changed"), "ok"), "unchanged": (tx("unchanged"), ""), "file_gone": (tx("file gone"), ""),
-            "unreadable": (tx("unreadable"), "")}
-
-
-def merge_word(verdict: Any) -> str:
-    """What the merge check found for a finding, in words — `""` for no verdict, or one this table does not know."""
-    said = _merge_said()
-    return said[verdict][0] if verdict is not None and verdict in said else ""
-
-
-#: What the merge check found for a posted finding, as its pill.
-def _at_merge(verdict: Any) -> str:
-    said = _merge_said()
-    if verdict is None or verdict not in said:
-        return ""
-    word, tone = said[verdict]
-    return kit.pill(word, tone=tone)
-
-
-def _sum_row(label: str, value: str, *, why: bool = False) -> str:
-    """One row of the review's summary; a reason's row (`why`) is drawn exactly so, which the tests read."""
-    return f'<div class="sum-row{" why" if why else ""}"><span>{kit.e(label)}</span><b>{kit.e(value)}</b></div>'
-
-
-def not_shown(rows: list) -> list[tuple[Any, Any]]:
-    """`(held_by, severity)` of every finding of `rows` that did not reach the pull request (`records.shown_on_pr`
-    says no: unpublished, or published and marked afterwards -- `declined`, `quiet:<agent>`, `stood_down`), in their
-    order: THE POPULATION every tally of why counts, the details' summary here and the operator's "Gösterilmeyen"
-    (premium panels S4, Task 14), so the two cannot count two sets. The mark IS the reason, so it is handed on as it
-    is."""
-    return [(f.held_by, f.severity) for f in rows if not shown_on_pr(f.published, f.held_by)]
-
-
-def detail(*, review: Any, rows: list, title: Optional[str], here: str, now: dt.datetime, manager: bool = False,
-           publish: Optional[Callable[[int], str]] = None, details: list, advice: str, notice: str,
-           ending: str, duration: str, word: Callable[[Any], str], verdict: str,
-           reader_note: str = "", nothing_found: str, show_held: bool = False, route: str = "konsol-inceleme",
-           back: Optional[tuple[str, str]] = None, reason: Callable[[Any, Any], str] = hold_words.reason,
-           tally: Callable[[list], list[tuple[str, int]]] = hold_words.tally,
-           extra: str = "", empty_action: Optional[str] = None,
-           status_tip: str = "", meta_more: tuple = (), facts: Optional[Callable[[Any], str]] = None,
-           severity_tip: Optional[Callable[[Any], str]] = None, held_info: bool = True) -> str:
-    """İnceleme (`proto/pages/konsol-inceleme.html`) from what the route read: `review` a `records.review_for` row,
-    `rows` its findings by name (`panel._finding`), `title` the pull request's own title read live (`None` when GitHub
-    gave none), `details` the measurements the
-    record carries as `(label, value markup)` and `advice` the one sentence under them, `notice` the page's one
-    notice, `ending` the review's state in words (Durum), `duration` how long it took in words (`""` unmeasured),
-    `word` a lens's name, `verdict` the posted findings' sentence (markup), `publish(seq)`
-    a held finding's form for a manager, `reader_note` what anyone else reads in its place, and `nothing_found` what a
-    completed review that posted nothing says, in its own words.
-
-    THE HELD HALF IS THE OPERATOR'S TO ASK FOR (`show_held`, off by default; 2026-11-01). A customer is told what was
-    posted on the pull request and nothing of what diffox found and kept off it, so the console's route passes only
-    the rows `records.shown_on_pr` selects, hands no `manager`, `publish` or `reader_note`, and leaves `show_held` off:
-    the card is Posted, the sections the posted one, the summary's one row Posted. The operator's review
-    page draws these same parts with `show_held=True`, and that output is what this function drew before. With it off
-    the rows are filtered HERE (`posted`), and only here: the route hands every finding and builds its verdict from the
-    same `posted(rows)`, so the filter has one owner and the gate and the value it selects search one set. A manager's
-    form is `publish`'s, which `show_held` with `manager` therefore refuses to go without.
-
-    THE OPERATOR'S REVIEW PAGE IS THIS PAGE (premium panels S4, Task 14; map-customer-a D8), through keywords whose
-    defaults draw the console's exactly: `route` the page's `data-route`; `back` the title row's way back (`(label, href)`);
-    `reason` a not-shown finding's words and `tally` the summary's count of them (`hold_words`' three sentences, or the
-    operator's one row a reason) — both read only under `show_held`; `extra` markup drawn after the lists, before the details;
-    `empty_action` the held card's way on when none is left (`None` is a link to Bulgular, `""` none); `status_tip` a
-    tooltip on Durum (the key a settled review stored); `meta_more` more `(term, value markup)` pairs at the meta row's end;
-    `facts` a finding's second muted line (markup, `kit.finding(sub=…)`) and `severity_tip` the tooltip on its class's pill,
-    on every row — `None` draws neither; `held_info` the (i) beside "Bekletilen bulgular", whose sentence speaks to the
-    customer. NO CARD SAYS A CHARGE (cleanup 8d of the own-key program): the console's Ücret and the operator's Tahsil
-    edilen left with the charge."""
-    if show_held and manager and publish is None:
-        raise TypeError("detail(show_held=True, manager=True) needs publish: the manager's form for a held finding")
-    if not show_held:
-        rows = posted(rows)
-    rid, repo, pr, sha, created = review[0], str(review[1]), int(review[2]), str(review[3] or ""), review[4]
-    completed, comment_id, up, down = bool(review[7]), review[10], review[11], review[12]
-    price_version = review[17] if len(review) > 17 else None
-    pr_url = f"https://github.com/{repo}/pull/{pr}"
-    number = f"{repo} · #{pr}"
-    heading = kit.h1(title, lang="en") if title else kit.h1(number)
-    # THE META ROW CARRIES THE REPOSITORY AND THE NUMBER under a title (the prototype's first pairs); a heading that
-    # already IS the number does not say it again. A duration nothing measured is left out, never dashed.
-    pairs = [(tx("Repository"), kit.e(repo)), (tx("PR"), kit.e(f"#{pr}"))] if title else []
-    pairs += [(tx("Time"), fmt.moment(created, now=now))] + ([(tx("Took"), kit.e(duration))] if duration else [])
-    state = (f'<span tabindex="0" data-tip="{kit.e(status_tip)}">{kit.e(ending)}</span>' if status_tip
-             else kit.e(ending))
-    pairs += [(tx("Commit"), kit.e(sha[:7])), (tx("Product"), kit.e(products.review_product(price_version))),
-              (tx("Status"), state)] + list(meta_more)
-    meta = kit.meta(pairs)
-    opens = (f'<a class="btn btn-secondary" href="{kit.e(pr_url)}" target="_blank" rel="noopener">'
-             f'{kit.e(tx("Open the pull request on GitHub"))}{use("arrow-up-right", size=16)}'
-             f'<span class="sr">{kit.e(tx(" (opens in a new tab)"))}</span></a>')
-    top = kit.title_row(heading, back=back if back is not None else (language.t("nav.reviews"), f"{here}?tab=reviews"),
-                        actions=opens, meta=meta)
-
-    def second_line(f: Any) -> str:
-        return facts(f) if facts is not None else ""
-
-    def pill_tip(f: Any) -> str:
-        return severity_tip(f) if severity_tip is not None else ""
-
-    shown = posted(rows)
-    # THE HELD HALF IS COMPUTED ONLY WHEN IT IS ASKED FOR: the customer's page has no use for what it would not draw.
-    held: list = []
-    waiting: list = []
-    bare: list = []
-    offered: list = []
-    if show_held:
-        held = [f for f in rows if not shown_on_pr(f.published, f.held_by)]
-        waiting = [f for f in held if not f.published and f.has_text]
-        bare = [f for f in held if f not in waiting]
-        offered = [f for f in waiting if offered_for_publishing(f.held_by)]
-    if not completed and not rows:
-        # A REVIEW THAT DID NOT COMPLETE COUNTED NOTHING: one card in its ending's words, no figure nobody took (§6.1).
-        body = kit.card(kit.empty(ending, icon="inbox"))
-        return kit.page(route, top + notice + body + extra + _details(rid, details, advice, rows, shown, offered,
-                                                                      tally, show_held=show_held))
-
-    ups = [int(f.up) for f in shown if f.up is not None]
-    posted_card = kit.metric(tx("Posted on the pull request"), fmt.number(len(shown)),
-                             (tx("{n} positive reactions", n=fmt.number(sum(ups))) if ups else tx("no reaction yet"))
-                             if shown else "")
-    if show_held:
-        classes = [badges.severity_word(f.severity) for f in rows]
-        until = language.until_day(created + dt.timedelta(days=HELD_TEXT_DAYS))
-        held_sub = (tx("all posted") if not held else
-                    tx("can be posted on the pull request until {date}", date=until) if offered else
-                    hold_words.words()[2] if waiting else tx("text no longer kept"))
-        cards = [kit.metric(tx("Proposed"), fmt.number(len(rows)),
-                            kit.class_counts(*(classes.count(w) for w in
-                                               (badges.BLOCKING, badges.MINOR, badges.SUGGESTION)))),
-                 posted_card, kit.metric(tx("Held"), fmt.number(len(held)), held_sub)]
-    else:
-        cards = [posted_card]
-
-    def posted_row(f: Any) -> str:
-        acts = _at_merge(f.at_merge)
-        if f.up is not None:
-            acts += (f'<span class="react">{use("thumbs-up", size=16)}<span aria-hidden="true">{kit.e(fmt.number(f.up))}'
-                     f'</span><span class="sr">{kit.e(tx("{n} positive reactions", n=fmt.number(f.up)))}</span></span>')
-        if f.comment_id:
-            see = tx("See the comment on GitHub")
-            acts += (f'<a class="ib" href="{kit.e(pr_url)}#discussion_r{int(f.comment_id)}" target="_blank" '
-                     f'rel="noopener" aria-label="{kit.e(see + tx(" (opens in a new tab)"))}" data-tip="{kit.e(see)}">'
-                     f'{use("arrow-up-right", size=16)}</a>')
-        return kit.finding(severity=f.severity, category=word(f.lens), path=kit.where(f.file, f.line, f.end), text=None, act=acts,
-                           anchor=f"f-{int(f.seq)}" if f.seq is not None else "", sub=second_line(f),
-                           severity_tip=pill_tip(f))
-
-    sections = ""
-    if shown:
-        foot = [verdict]
-        if up is not None and down is not None:
-            foot.append(kit.e(tx("{up} 👍 {down} 👎 on the summary", up=int(up), down=int(down))))
-        if comment_id:
-            foot.append(kit.link(tx("Summary on GitHub"), f"{pr_url}#issuecomment-{int(comment_id)}", external=True))
-        sections += kit.section(tx("Findings posted on the pull request"), kit.card(
-            "".join(posted_row(f) for f in shown), foot=kit.card_foot(foot), kind="list"), id="ind-h-written")
-
-    def held_row(f: Any) -> str:
-        extra = ""
-        if f.scenario:
-            extra += f'<p><b>{kit.e(tx("What goes wrong"))}</b> {kit.prose(f.scenario)}</p>'
-        if f.fix:
-            extra += f'<p><b>{kit.e(tx("The fix it offered"))}</b> {kit.prose(f.fix)}</p>'
-        act = ""
-        if offered_for_publishing(f.held_by) and f.seq is not None:
-            act = (publish(int(f.seq)) if manager else
-                   f'<span class="act-note">{kit.e(reader_note)}</span>' if reader_note else "")
-        return kit.finding(severity=f.severity, category=word(f.lens), path=kit.where(f.file, f.line, f.end), text=f.claim,
-                           sr=reason(f.held_by, f.severity), extra=extra, act=act,
-                           anchor=f"f-{int(f.seq)}" if f.seq is not None else "", sub=second_line(f),
-                           severity_tip=pill_tip(f))
-
-    if show_held:
-        on = (empty_action if empty_action is not None else
-              f'<a class="btn btn-secondary" href="{kit.e(here)}?tab=findings">{kit.e(tx("Go to findings"))}</a>')
-        held_body = ("".join(held_row(f) for f in waiting) if waiting else
-                     kit.empty(tx("No held finding is left in this review."), icon="inbox", action=on))
-        sections += kit.section(tx("Held findings"), kit.card(held_body, kind="list"), id="ind-h-held", info=(
-            tx("These findings were not posted; their text is kept {days} days and you can post any of them.",
-               days=HELD_TEXT_DAYS), tx("What are held findings?")) if held_info else None)
-        if bare:
-            def bare_row(f: Any) -> str:
-                why = reason(f.held_by, f.severity)
-                return kit.finding(severity=f.severity, category=word(f.lens), path=kit.where(f.file, f.line, f.end), text=None,
-                                   extra=f"<p>{kit.e(why)}</p>", anchor=f"f-{int(f.seq)}" if f.seq is not None else "",
-                                   sub=second_line(f), severity_tip=pill_tip(f))
-            sections += kit.section(tx("Proposals that were not shown"), kit.card(
-                "".join(bare_row(f) for f in bare), kind="list"), id="ind-h-bare")
-    if not rows:
-        # A REVIEW THAT RAN AND PROPOSED NOTHING (for the customer: POSTED nothing, `nothing_found` in the route's words)
-        # counts its zeros, and says so in its own words where the lists would be.
-        sections = kit.card(kit.empty(nothing_found, icon="inbox"))
-    body = kit.metrics(cards) + sections
-    return kit.page(route, top + notice + body + extra + _details(rid, details, advice, rows, shown, offered,
-                                                                  tally, show_held=show_held))
-
-
-def _details(rid: Any, details: list, advice: str, rows: list, shown: list, offered: list,
-             tally: Callable[[list], list[tuple[str, int]]], *, show_held: bool) -> str:
-    """İnceleme ayrıntıları (§6.1): how the review ran, the measurements its record carries (`details`), then its
-    summary — for the customer the one row Posted; for the operator (`show_held`) proposed, posted, held and, under it,
-    why (`tally`: `hold_words.tally`'s three sentences, or the operator's one row a reason, which adds up to it), how many
-    still keep their text to post — and the review's id, which a reader quotes."""
-    lines = "".join(f'<div class="sum-row"><span>{kit.e(label)}</span><b>{value}</b></div>' for label, value in details)
-    summary = _sum_row(tx("Posted on the pull request"), fmt.number(len(shown)))
-    if show_held:
-        held = not_shown(rows)
-        # WHY SITS UNDER WHAT WAS HELD, and adds up to it: the reasons' rows follow the held count, never the posted one.
-        summary = (_sum_row(tx("Proposed"), fmt.number(len(rows)))
-                   + summary
-                   + _sum_row(tx("Held"), fmt.number(len(held)))
-                   + "".join(_sum_row(w, fmt.number(n), why=True) for w, n in tally(held))
-                   + _sum_row(tx("Can be posted"), fmt.number(len(offered))))
-    hint = f'<p class="sum-hint">{kit.e(advice)}</p>' if advice else ""
-    rid_line = f'<p class="sum-id">{kit.e(tx("Review ID"))} <span>{kit.e(rid)}</span></p>'
-    return kit.section(tx("Review details"), kit.card(f'<div class="sum">{lines}{summary}</div>{hint}{rid_line}'),
-                       id="ind-h-details")

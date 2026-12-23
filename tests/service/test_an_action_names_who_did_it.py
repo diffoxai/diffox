@@ -40,9 +40,9 @@ def test_a_rolled_back_change_takes_its_action_row_with_it(db):
     assert _rows(db, 7002) == []
 
 
-def test_the_password_door_is_recorded_as_no_person_and_that_is_allowed(db):
-    """An operator through the break-glass password carries no identity — the password is
-    shared — and the row must be able to say exactly that."""
+def test_an_operator_row_that_names_nobody_is_allowed(db):
+    """The rows the shared password left: it named nobody, and they stay in the table. Nothing
+    writes one now (`panel._Identity.actor`), and the constraints must keep admitting them."""
     records.record_action(db, actor_kind="operator", installation_id=7003, action="status",
                           before={"status": "pending"}, after={"status": "allowed"})
     kind, login, gid, *_ = _rows(db, 7003)[0]
@@ -94,7 +94,6 @@ def test_the_writer_refuses_an_empty_object_as_an_absence(db, field):
 # for: that each route a person uses writes ONE row naming that person, and that a request
 # which changed nothing — or was refused — writes none.
 
-import base64  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
 
 from fastapi import FastAPI  # noqa: E402
@@ -102,11 +101,11 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from diffox.service import panel  # noqa: E402
 from diffox.service.settings import Settings  # noqa: E402
+from tests.service import operator_door  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-_ADMIN = "operator-token"
-_FORM = panel.admin_form_token(_ADMIN)
+_FORM = operator_door.FORM
 
 
 @contextmanager
@@ -120,23 +119,23 @@ def _install(db, iid, status="allowed"):
 
 
 def _operator_client(db, **settings_over):
-    """The break-glass door: the shared admin token, which names nobody. `settings_over` are fields of
+    """The operator's door, whose session names `operator_door.LOGIN`. `settings_over` are fields of
     the box's `Settings` (`ultra_selectable=True` for a box that serves ultra)."""
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                                    admin_token=_ADMIN, **settings_over), connect=(lambda: _open(db)))
+                                    **{**operator_door.SETTINGS, **settings_over}), connect=(lambda: _open(db)))
     c = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
-    auth = {"Authorization": "Basic " + base64.b64encode(f"admin:{_ADMIN}".encode()).decode()}
-    return c, auth
+    operator_door.opened(db)
+    return c, operator_door.auth()
 
 
-def test_an_operator_status_change_records_the_old_value_and_no_person(db):
+def test_an_operator_status_change_records_the_old_value_and_the_person(db):
     _install(db, 7106, status="pending")
     c, auth = _operator_client(db)
     form = {"status": "allowed", "token": _FORM}
     assert c.post("/admin/i/7106/status", data=form, headers=auth,
                   follow_redirects=False).status_code in (302, 303)
-    assert _rows(db, 7106) == [("operator", None, None, "status", None,
+    assert _rows(db, 7106) == [("operator", operator_door.LOGIN, operator_door.OPERATOR, "status", None,
                                 {"status": "pending"}, {"status": "allowed"})]
 
 
@@ -155,18 +154,6 @@ def test_an_operator_settings_change_keeps_the_value_it_overwrote(db):
     ]
 
 
-def test_the_door_is_told_by_the_id_and_not_by_the_name():
-    """🔴 The password door is built as `_Identity("admin", ...)`. A check on the NAME would
-    file a GitHub user whose login really is `admin` as the unnamed password — erasing the
-    very person the table exists to name. Only the GitHub door carries an id."""
-    password = panel._Identity("admin", "basic auth", "tok")
-    github_admin = panel._Identity("admin", "via GitHub", "tok", github_user_id=991)
-    assert password.actor() == {"actor_kind": "operator", "actor_login": None,
-                                "actor_github_id": None}
-    assert github_admin.actor() == {"actor_kind": "operator", "actor_login": "admin",
-                                    "actor_github_id": 991}
-
-
 def test_an_operator_approval_records_the_admission_and_no_amount(db):
     """`before` is NOT captured: the old status is almost always `pending`, and "almost
     always" written into an audit row is a claim the row cannot back. NO AMOUNT, whatever a
@@ -177,7 +164,8 @@ def test_an_operator_approval_records_the_admission_and_no_amount(db):
                follow_redirects=False)
     assert r.status_code in (302, 303)
     ((kind, login, gid, action, target, before, after),) = _rows(db, 7109)
-    assert (kind, login, gid, action, target, before) == ("operator", None, None, "approve", None, None)
+    assert (kind, login, gid, action, target, before) == (
+        "operator", operator_door.LOGIN, operator_door.OPERATOR, "approve", None, None)
     assert after["status"] == "allowed" and "amount_usd" not in after, after
 
 

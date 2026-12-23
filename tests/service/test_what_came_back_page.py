@@ -9,7 +9,6 @@ IDS ARE THIS FILE'S OWN (4791xx): other files COMMIT installations and reviews i
 """
 from __future__ import annotations
 
-import base64
 from contextlib import contextmanager
 
 import pytest
@@ -18,10 +17,10 @@ from fastapi.testclient import TestClient
 
 from diffox.service import language, panel
 from diffox.service.settings import Settings
+from tests.service import operator_door
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-TOKEN = "back-page-token"
 
 
 def _install(db, iid, login="wcb"):
@@ -37,11 +36,12 @@ def _open(conn):
 
 
 def _client(db) -> "tuple[TestClient, dict]":
+    operator_door.opened(db)
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1",
-                                    admin_token=TOKEN), connect=_open(db))
+                                    **operator_door.SETTINGS), connect=_open(db))
     c = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
-    return c, {"Authorization": "Basic " + base64.b64encode(f"admin:{TOKEN}".encode()).decode()}
+    return c, operator_door.auth()
 
 
 def _get(db, query: str = "") -> str:
@@ -56,15 +56,15 @@ def _get(db, query: str = "") -> str:
 def test_the_page_refuses_an_unauthenticated_or_wrongly_authenticated_request(db):
     _install(db, 479101)
     c, _auth = _client(db)
-    assert c.get("/admin/back").status_code == 401
-    wrong = {"Authorization": "Basic " + base64.b64encode(b"admin:not-the-token").decode()}
-    assert c.get("/admin/back", headers=wrong).status_code == 401
+    for headers in ({}, {"Cookie": "diffox_session=nobodys"}):
+        refused = c.get("/admin/back", headers=headers, follow_redirects=False)
+        assert (refused.status_code, refused.text) == (302, "") and "/login" in refused.headers["location"], headers
     # POSITIVE CONTROL: the right credentials on the same route DO get in.
     ok, auth = _client(db)
     assert ok.get("/admin/back", headers=auth).status_code == 200
 
 
-def test_the_page_does_not_exist_where_no_password_is_configured(db):
+def test_the_page_does_not_exist_where_no_operator_is_named(db):
     app = FastAPI()
     panel.mount_panel(app, Settings(database_url="postgresql:///x", webhook_secret="w", app_id="1"),
                       connect=_open(db))

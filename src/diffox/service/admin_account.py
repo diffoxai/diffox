@@ -583,14 +583,14 @@ def durum_row(*, status: str, gone: bool, provenance_html: str, action: str, hid
     approval ("Onaya al", posting `status=pending`) — offered when the account is not waiting already and either still
     installed or departed and blocked (a departed row's one way back). Under the label, who set the standing and when
     (`provenance_html`, MARKUP: `panel._standing_provenance` escapes its own pieces, so it is drawn as it is and never
-    escaped again) and the two-doors note: a GitHub sign-in names the operator, the password door only the shared token.
+    escaped again) and the note on who it can name: the operator's login, or the shared token on a row older than its removal.
     `action` is the status route, `hidden` the token and the way back."""
     word, tone = standing_word(status, gone)
     again = ""
     if status != "pending" and (not gone or status == "blocked"):
         again = (f'<form method="post" action="{kit.e(action)}">{hidden}<input type="hidden" name="status" value="pending">'
                  f'<button type="submit" class="btn btn-secondary btn-sm">{kit.e(tx("Back to approval"))}</button></form>')
-    note = tx("Named when set through GitHub sign-in; ‘operator · shared token’ only through the password door.")
+    note = tx("Named by GitHub login; ‘operator · shared token’ is a change made before the shared password was removed.")
     return kit.frow(tx("Status"), kit.pill(word, tone=tone) + again, lead=provenance_html, help=note, label_id="mst-status")
 
 

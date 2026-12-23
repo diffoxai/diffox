@@ -129,7 +129,7 @@ def agent_of(lens: str, lang: str = "en") -> tuple[str, str]:
 
     A LITE LENS IS ASKED FIRST (`lite_category`): its category, never its raw value, in `lang`. NOTHING ELSE HERE IS
     TRANSLATED: an agent's name is a brand (`AGENTS`), so `lang` is read only for a category, and a surface that knows its
-    reader's language passes it (`panel.lens_name`) where one that does not gets English.
+    reader's language passes it (`admin_feedback`'s feed) where one that does not gets English.
 
     THREE SOURCES, IN ORDER, AND THE LAST ONE NEVER GUESSES:
     1. the roster's own `title` for a lens `key`, or for the `failure_label` of one of
@@ -141,7 +141,7 @@ def agent_of(lens: str, lang: str = "en") -> tuple[str, str]:
     Nothing at all reads `—`, the way a page prints a cell nobody filled.
 
     ONE FUNCTION FOR EVERY SURFACE THAT NAMES AN AGENT (plan 2, PF4, 2026-09-14): the shield
-    on GitHub (`lens_label`), the customer's console and the operator's review page. It lived
+    on GitHub (`lens_label`), the customer's console and the operator's pages. It lived
     in `console.py` as `_agent_of`, where `panel.py` could not reach it (`console` imports
     `panel`), so the operator's review page printed the raw lens and Task 7 had to pass the
     function into the operator's review table (`panel.render_reviews`, retired 2026-11-01) by
@@ -153,8 +153,8 @@ def agent_of(lens: str, lang: str = "en") -> tuple[str, str]:
     category = lite_category(lens)
     if category is not None:
         # A LITE FINDING HAS NO AGENT (E13) AND ITS LENS IS A WORKING NAME, which the raw-value source below would print as
-        # `lite:security`. It is named by its category, in `lang` — the reader's, where a page knows it (`panel.lens_name`
-        # hands it the panel's), English where nothing here does — and a category lite has no word for reads as nothing,
+        # `lite:security`. It is named by its category, in `lang` — the reader's, where a page knows it, English
+        # where nothing here does — and a category lite has no word for reads as nothing,
         # like an empty lens. The lens stays the title, which is the key the callers look `AGENTS` up by.
         return (category_word(category, lang) or "—"), lens
     title = next((title for key, title in ROSTER if key == lens), None)

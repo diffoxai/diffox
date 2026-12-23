@@ -891,17 +891,6 @@ def class_counts(blocking: Any, minor: Any, suggestion: Any) -> str:
                                                                         (badges.SUGGESTION, suggestion)) if int(n))
 
 
-def severity_pill(severity: Any, *, sr: str = "", tip: str = "") -> str:
-    """A finding's class as its pill, read from the STORED severity through `badges.severity_word` and worded as the
-    class's name (`class_word`); a value nothing maps draws nothing. `sr` is the reason a screen reader hears after it
-    — a held finding's (`hold_words.reason`). `tip` is a focusable tooltip on the pill — the operator's stored severity
-    (premium panels S4, Task 14's review); the console passes none."""
-    word = badges.severity_word(severity)
-    if not word:
-        return ""
-    return pill(class_word(word), tone=SEVERITY_TONE[word], sr=sr, tip=tip, focusable=bool(tip))
-
-
 #: A span of code in a finding's text, as the engine writes it: between two backticks, on one line.
 _CODE = re.compile(r"`([^`\n]+)`")
 
@@ -910,23 +899,6 @@ def prose(text: Any) -> str:
     """A finding's text as markup: escaped, its `code` spans drawn as `<code>` (the prototype's finding text) — the
     text inside a span escaped like the rest, so a span can carry nothing but text. A lone backtick stays one."""
     return _CODE.sub(lambda m: f"<code>{m.group(1)}</code>", e(text))
-
-
-def finding(*, severity: Any, category: str, path: str, text: Optional[str], sr: str = "", act: str = "",
-            extra: str = "", anchor: str = "", sub: str = "", severity_tip: str = "") -> str:
-    """COMPONENTS §7 "Finding row": one muted line of its class, its category and its `file:line`; the finding's text
-    in the language it was written in (`lang="en"`, when there is text, `prose`); `extra`, muted paragraphs the
-    caller built; and its one action at the right (`act`, markup). `anchor` is the element's `id`, so a link can land
-    on it. `sub` is a second muted line under the first (markup), drawn only when given — the operator's facts about the
-    finding — and `severity_tip` a tooltip on its class's pill, the stored severity (premium panels S4, Task 14's review);
-    the console draws neither."""
-    ident = f' id="{e(anchor)}"' if anchor else ""
-    line2 = f'<p class="finding-sub">{sub}</p>' if sub else ""
-    said = f'<p class="finding-text" lang="en">{prose(text)}</p>' if text else ""
-    more_ = f'<div class="finding-extra">{extra}</div>' if extra else ""
-    acts = f'<div class="finding-act">{act}</div>' if act else ""
-    return (f'<div class="finding"{ident}><div class="finding-meta">{severity_pill(severity, sr=sr, tip=severity_tip)}'
-            f'<span>{e(category)}</span><span class="path">{e(path)}</span></div>{line2}{said}{more_}{acts}</div>')
 
 
 # --- charts: bars by day, a bar list, a year of days (S3, Task 2; COMPONENTS §7 "List row", "Calendar heatmap", §8) ---

@@ -7,7 +7,6 @@ fleet page shows.
 """
 from __future__ import annotations
 
-import base64
 import json
 from contextlib import contextmanager
 
@@ -17,17 +16,17 @@ from fastapi.testclient import TestClient
 
 from diffox.service import panel as panel_mod
 from diffox.service.settings import Settings
+from tests.service import operator_door
 from diffox.service.states import STATE_NOT_ALLOWED
 from tests.service import ledger_before  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("_database_gate")
 
-TOKEN = "op-token"
-FORM = panel_mod.admin_form_token(TOKEN)
+FORM = operator_door.FORM
 
 
 def _settings(**over):
-    base = dict(database_url="postgresql:///x", webhook_secret="w", app_id="1", admin_token=TOKEN)
+    base = dict(database_url="postgresql:///x", webhook_secret="w", app_id="1", **operator_door.SETTINGS)
     base.update(over)
     return Settings(**base)
 
@@ -40,13 +39,14 @@ def _connect(conn):
 
 
 def _client(conn):
+    operator_door.opened(conn)
     app = FastAPI()
     panel_mod.mount_panel(app, _settings(), connect=_connect(conn))
     return TestClient(app, raise_server_exceptions=False)
 
 
 def _auth():
-    return {"Authorization": "Basic " + base64.b64encode(f"op:{TOKEN}".encode()).decode()}
+    return operator_door.auth()
 
 
 def _install(db, iid=42, login="acme", status="pending"):
@@ -125,10 +125,11 @@ def test_the_waiting_account_is_approved_with_the_one_hand_where_the_overview_po
 # --- AND BOTH HALVES OF AN ADMISSION LAND TOGETHER OR NOT AT ALL --------------------
 
 def _one_shot(conn):
-    """An opener that answers the FIRST caller and refuses every one after it, plus the
-    tally of how many times it was asked.
+    """An opener that answers the door and the FIRST caller behind it and refuses every one
+    after, plus the tally of how many times it was asked. The door reads the operator's
+    session on a connection it gives back before the route opens its own (`panel._guard`).
 
-    🔴 THE SECOND CONNECTION IS THE WHOLE DEFECT AND A COUNT IS NOT THE ASSERTION. The
+    🔴 THE ROUTE'S SECOND CONNECTION IS THE WHOLE DEFECT AND A COUNT IS NOT THE ASSERTION. The
     tally names WHY the state came out consistent; what these tests assert is the state
     itself, because a fix that opened two connections and happened to survive would still
     be reviewing for free the first time the database blinked between them.
@@ -138,10 +139,11 @@ def _one_shot(conn):
     @contextmanager
     def _open():
         calls.append(len(calls) + 1)
-        if len(calls) > 1:
-            raise RuntimeError("the second connection could not be opened")
+        if len(calls) > 2:
+            raise RuntimeError("the route's second connection could not be opened")
         yield conn
 
+    operator_door.opened(conn)
     return _open, calls
 
 
@@ -163,7 +165,7 @@ def test_ALLOW_lands_in_ONE_transaction_and_starts_no_meter(db):
     r = _panel(opener).post("/admin/i/42/status", data={"token": FORM, "status": "allowed"},
                             headers=_auth(), follow_redirects=False)
 
-    assert calls == [1], f"the admission still takes two connections: {calls}"
+    assert calls == [1, 2], f"the door's read, then the whole admission on one: {calls}"
     assert r.status_code == 303 and _status(db) == "allowed", "control: the allow landed"
     assert ledger_before.balance(db, 42) is None, "allowing must not start a meter"
     assert db.execute("SELECT count(*) FROM balance_events WHERE installation_id = 42").fetchone()[0] == 0
@@ -179,4 +181,4 @@ def test_a_STATUS_WRITE_for_an_installation_that_does_not_exist_is_still_404(db)
                             headers=_auth(), follow_redirects=False)
 
     assert r.status_code == 404, r.text
-    assert calls == [1], calls
+    assert calls == [1, 2], calls
